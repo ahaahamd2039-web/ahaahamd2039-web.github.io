@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react'
@@ -22,10 +23,26 @@ interface AppStatusContextValue extends AppStatusActions {
   status: AppStatus
 }
 
+/** 成功・失敗通知を自動的に消すまでの時間（ミリ秒）。 */
+export const STATUS_AUTO_DISMISS_MS = 10_000
+
 const AppStatusContext = createContext<AppStatusContextValue | null>(null)
 
 export function AppStatusProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AppStatus>({ phase: 'idle', message: '' })
+
+  // 成功・失敗通知は10秒で消す。処理中は終わるまで表示し続ける。
+  // 新しい通知ごとにstatusオブジェクトが変わるため、タイマーは自動的にリセットされる。
+  useEffect(() => {
+    if (status.phase !== 'saved' && status.phase !== 'error') {
+      return undefined
+    }
+    const timerId = setTimeout(() => {
+      setStatus({ phase: 'idle', message: '' })
+    }, STATUS_AUTO_DISMISS_MS)
+    // 通知の入れ替え・アンマウント時にタイマーを解除する
+    return () => clearTimeout(timerId)
+  }, [status])
 
   const begin = useCallback((message = '処理中です。') => {
     setStatus({ phase: 'processing', message })

@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useParams } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 
 import {
   EventRouteController,
@@ -15,16 +15,26 @@ export function AppShell({
   children: ReactNode
   footer?: ReactNode
 }) {
+  const location = useLocation()
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">
         本文へ移動
       </a>
       <header className="app-header">
-        <span className="app-header__mark" aria-hidden="true">
-          ✓
-        </span>
-        <span className="app-header__title">同人お買い物ノート</span>
+        <Link
+          className="app-header__home"
+          to="/events"
+          aria-label="即売会ノート イベント一覧へ"
+          aria-current={location.pathname === '/events' ? 'page' : undefined}
+        >
+          <span className="app-header__mark" aria-hidden="true">
+            ✓
+          </span>
+          <span className="app-header__title" aria-hidden="true">
+            即売会ノート
+          </span>
+        </Link>
         <ThemeSelect />
       </header>
       <main id="main-content" className="app-main">

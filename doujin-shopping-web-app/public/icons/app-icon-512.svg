@@ -1,6 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
-  <title id="title">同人お買い物ノート</title>
-  <rect width="512" height="512" rx="108" fill="#6d28d9"/>
-  <path d="M136 107h192a48 48 0 0 1 48 48v256H184a48 48 0 0 1-48-48V107Z" fill="#fff"/>
-  <path d="M184 107v304M219 208l29 29 59-69M219 315h91" fill="none" stroke="#6d28d9" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/>
+  <title id="title">即売会ノート</title>
+  <rect width="512" height="512" rx="112" fill="#6d28d9"/>
+  <g transform="translate(0 -2)">
+    <path d="M150 172H362L394 412H118Z" fill="#fff" stroke="#fff" stroke-width="28" stroke-linejoin="round"/>
+    <path d="M198 224a58 58 0 0 0 116 0" fill="none" stroke="#6d28d9" stroke-width="28" stroke-linecap="round"/>
+    <path d="M190 348H322M190 392H270" fill="none" stroke="#6d28d9" stroke-width="26" stroke-linecap="round"/>
+  </g>
 </svg>

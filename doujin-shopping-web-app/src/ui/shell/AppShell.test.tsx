@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { EventRouteController } from '../../application'
 import type { Event } from '../../domain'
-import { EventLayout } from './AppShell'
+import { AppShell, EventLayout } from './AppShell'
 
 function event(id: string): Event {
   return {
@@ -56,5 +56,31 @@ describe('EventLayout', () => {
       'href',
       '/events/event-2/list',
     )
+  })
+})
+
+describe('ヘッダーのアプリ名リンク', () => {
+  it('アプリ名リンクでイベント一覧へ戻れる', () => {
+    render(
+      <MemoryRouter initialEntries={['/other']}>
+        <Routes>
+          <Route
+            path="/other"
+            element={<AppShell>別画面</AppShell>}
+          />
+          <Route path="/events" element={<AppShell>イベント一覧画面</AppShell>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const link = screen.getByRole('link', {
+      name: '即売会ノート イベント一覧へ',
+    })
+    expect(link).toHaveAttribute('href', '/events')
+    expect(link).not.toHaveAttribute('aria-current')
+    fireEvent.click(link)
+    expect(screen.getByText('イベント一覧画面')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: '即売会ノート イベント一覧へ' }),
+    ).toHaveAttribute('aria-current', 'page')
   })
 })

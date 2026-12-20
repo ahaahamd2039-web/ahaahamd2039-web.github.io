@@ -279,6 +279,23 @@ test('処理中、保存成功、保存失敗の通知を文字で読み取れ�
     '時間をおいてもう一度お試しください。',
   )
   await expect(page.getByLabel('現在の状態: 売り切れ')).toBeVisible()
+  // 通知は10秒で自動的に消える仕様。上の検証は数秒以内に完了するため競合しない。
+  // 失敗通知（alert）が消えることも確認する。
+  await expect(page.getByRole('alert')).toHaveCount(0, { timeout: 15_000 })
+})
+
+test('ヘッダーのアプリ名から44px以上のタップ領域でイベント一覧へ戻れる', async ({
+  page,
+}) => {
+  await seedShoppingData(page)
+  await page.goto(`/events/${eventId}/shop`)
+  const link = page.getByRole('link', { name: '即売会ノート イベント一覧へ' })
+  const box = await link.boundingBox()
+  expect(box!.width).toBeGreaterThanOrEqual(44)
+  expect(box!.height).toBeGreaterThanOrEqual(44)
+  await link.click()
+  await expect(page).toHaveURL(/\/events$/)
+  await expect(link).toHaveAttribute('aria-current', 'page')
 })
 
 test('テーマ切り替えは44px以上で、選択が再読み込み後も維持され、横スクロールがない', async ({
