@@ -25,6 +25,7 @@ type GraphSpec = {
   events: Array<{
     circles: Array<{
       hasImage: boolean
+      hasThumbnail: boolean
       items: Array<{
         hasImage: boolean
         status:
@@ -66,6 +67,7 @@ const graphSpecArbitrary: fc.Arbitrary<GraphSpec> = fc.record({
       circles: fc.array(
         fc.record({
           hasImage: fc.boolean(),
+          hasThumbnail: fc.boolean(),
           items: fc.array(
             fc.record({
               hasImage: fc.boolean(),
@@ -135,6 +137,9 @@ function buildState(spec: GraphSpec): SerializedState {
       const circleImageId = circleSpec.hasImage
         ? `image-${circleId}`
         : null
+      const circleThumbnailId = circleSpec.hasThumbnail
+        ? `thumbnail-${circleId}`
+        : null
       state.circles.push({
         id: circleId,
         eventId,
@@ -145,9 +150,13 @@ function buildState(spec: GraphSpec): SerializedState {
         memo: `サークルメモ${eventIndex}-${circleIndex}`,
         referenceUrl: `https://example.com/${eventIndex}/${circleIndex}`,
         imageId: circleImageId,
+        thumbnailImageId: circleThumbnailId,
       })
       if (circleImageId) {
         state.images.push(createImage(circleImageId, spec, imageOrdinal++))
+      }
+      if (circleThumbnailId) {
+        state.images.push(createImage(circleThumbnailId, spec, imageOrdinal++))
       }
 
       circleSpec.items.forEach((itemSpec, itemIndex) => {
@@ -250,24 +259,20 @@ test('保存後に接続とリポジトリを再生成してもBlobを含む全�
               await firstRepositories.events.create(event)
             }
             for (const circle of state.circles) {
-              if (circle.imageId) {
-                await firstRepositories.circles.createWithImage(
-                  circle,
-                  imagesById.get(circle.imageId),
-                )
-              } else {
-                await firstRepositories.circles.create(circle)
-              }
+              const circleImages = [circle.imageId, circle.thumbnailImageId]
+                .filter((id) => id !== null)
+                .map((id) => imagesById.get(id))
+              await firstRepositories.circles.createWithImages(
+                circle,
+                circleImages,
+              )
             }
+            // 頒布物の画像は旧データ互換のため、画像を先に保存してから参照させる。
             for (const item of state.items) {
               if (item.imageId) {
-                await firstRepositories.items.createWithImage(
-                  item,
-                  imagesById.get(item.imageId),
-                )
-              } else {
-                await firstRepositories.items.create(item)
+                await firstRepositories.images.create(imagesById.get(item.imageId))
               }
+              await firstRepositories.items.create(item)
             }
             for (const map of state.maps) {
               await firstRepositories.maps.createWithImage(

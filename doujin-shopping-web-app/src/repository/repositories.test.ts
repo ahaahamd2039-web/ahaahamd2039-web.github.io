@@ -39,7 +39,12 @@ function event(id: string): Event {
   }
 }
 
-function circle(id: string, eventId: string, imageId: string | null = null): Circle {
+function circle(
+  id: string,
+  eventId: string,
+  imageId: string | null = null,
+  thumbnailImageId: string | null = null,
+): Circle {
   return {
     id,
     eventId,
@@ -50,6 +55,7 @@ function circle(id: string, eventId: string, imageId: string | null = null): Cir
     memo: '',
     referenceUrl: '',
     imageId,
+    thumbnailImageId,
   }
 }
 
@@ -96,12 +102,18 @@ async function addCompleteEvent(suffix: string): Promise<{
 }> {
   const records = {
     event: event(`event-${suffix}`),
-    circle: circle(`circle-${suffix}`, `event-${suffix}`, `circle-image-${suffix}`),
+    circle: circle(
+      `circle-${suffix}`,
+      `event-${suffix}`,
+      `circle-image-${suffix}`,
+      `circle-thumbnail-${suffix}`,
+    ),
     item: item(`item-${suffix}`, `circle-${suffix}`, `item-image-${suffix}`),
     map: venueMap(`map-${suffix}`, `event-${suffix}`, `map-image-${suffix}`),
     marker: marker(`marker-${suffix}`, `map-${suffix}`, `circle-${suffix}`),
     images: [
       image(`circle-image-${suffix}`),
+      image(`circle-thumbnail-${suffix}`),
       image(`item-image-${suffix}`),
       image(`map-image-${suffix}`),
     ],
@@ -223,10 +235,11 @@ describe('関連データのトランザクション削除', () => {
     await expect(repositories.items.get(target.item.id)).resolves.toBeUndefined()
     await expect(repositories.markers.get(target.marker.id)).resolves.toBeUndefined()
     await expect(repositories.images.get(target.circle.imageId!)).resolves.toBeUndefined()
+    await expect(repositories.images.get(target.circle.thumbnailImageId!)).resolves.toBeUndefined()
     await expect(repositories.images.get(target.item.imageId!)).resolves.toBeUndefined()
     await expect(repositories.circles.get(unrelatedCircle.id)).resolves.toEqual(unrelatedCircle)
     await expect(repositories.maps.get(target.map.id)).resolves.toEqual(target.map)
-    await expect(repositories.images.get(target.map.imageId)).resolves.toEqual(target.images[2])
+    await expect(repositories.images.get(target.map.imageId)).resolves.toEqual(target.images[3])
   })
 
   it('頒布物削除で画像を削除し、同じサークルの別頒布物を維持する', async () => {
@@ -322,5 +335,77 @@ describe('状態更新、マーカー配置、ロールバック', () => {
 
     await expect(repositories.images.get(rolledBackImage.id)).resolves.toBeUndefined()
     await expect(repositories.maps.get(existingMap.id)).resolves.toEqual(existingMap)
+  })
+})
+
+describe('サークルのサムネイル保存と旧データ互換', () => {
+  it('新しい画像と更新を同時に保存し、差し替え・取り消しで参照されなくなった画像を削除する', async () => {
+    const target = circle('circle-thumb', 'event-1', 'large-1', 'thumb-1')
+    await repositories.images.create(image('large-1'))
+    await repositories.images.create(image('thumb-1'))
+    await repositories.circles.create(target)
+
+    const replaced = await repositories.circles.update(
+      target.id,
+      { thumbnailImageId: 'thumb-2' },
+      [image('thumb-2')],
+    )
+    expect(replaced.thumbnailImageId).toBe('thumb-2')
+    await expect(repositories.images.get('thumb-1')).resolves.toBeUndefined()
+    await expect(repositories.images.get('thumb-2')).resolves.toBeDefined()
+    await expect(repositories.images.get('large-1')).resolves.toBeDefined()
+
+    const cleared = await repositories.circles.update(target.id, { thumbnailImageId: null })
+    expect(cleared.thumbnailImageId).toBeNull()
+    await expect(repositories.images.get('thumb-2')).resolves.toBeUndefined()
+    await expect(repositories.images.get('large-1')).resolves.toBeDefined()
+  })
+
+  it('更新の途中で失敗したら新しい画像も更新も取り消し、既存データを維持する', async () => {
+    const target = circle('circle-rollback', 'event-1', null, 'thumb-1')
+    await repositories.images.create(image('thumb-1'))
+    await repositories.images.create(image('duplicate'))
+    await repositories.circles.create(target)
+
+    // 既存IDと衝突する画像の追加は失敗し、旧サムネイルの削除も行われない。
+    await expect(
+      repositories.circles.update(target.id, { thumbnailImageId: 'duplicate' }, [image('duplicate')]),
+    ).rejects.toBeInstanceOf(StorageTransactionError)
+
+    await expect(repositories.circles.get(target.id)).resolves.toEqual(target)
+    await expect(repositories.images.get('thumb-1')).resolves.toBeDefined()
+    await expect(
+      repositories.circles.update(target.id, { memo: 'x' }, [image('unreferenced')]),
+    ).rejects.toBeInstanceOf(StorageTransactionError)
+    await expect(repositories.images.get('unreferenced')).resolves.toBeUndefined()
+  })
+
+  it('thumbnailImageIdが欠落した旧レコードをnullとして読み出す', async () => {
+    const database = await manager.open()
+    const { thumbnailImageId: _omitted, ...legacy } = circle('circle-legacy', 'event-1')
+    await database.put('circles', legacy as Circle)
+
+    await expect(repositories.circles.get('circle-legacy')).resolves.toMatchObject({
+      thumbnailImageId: null,
+    })
+    await expect(repositories.circles.listByEvent('event-1')).resolves.toMatchObject([
+      { thumbnailImageId: null },
+    ])
+    const updated = await repositories.circles.update('circle-legacy', { memo: '更新' })
+    expect(updated.thumbnailImageId).toBeNull()
+  })
+
+  it('新規作成では拡大画像とサムネイルを同じトランザクションで保存する', async () => {
+    const created = circle('circle-new', 'event-1', 'large', 'thumb')
+
+    await repositories.circles.createWithImages(created, [image('large'), image('thumb')])
+    await expect(repositories.circles.get(created.id)).resolves.toEqual(created)
+    await expect(repositories.images.get('thumb')).resolves.toBeDefined()
+
+    await expect(
+      repositories.circles.createWithImages(circle('circle-bad', 'event-1', 'a', 'b'), [image('a'), image('unrelated')]),
+    ).rejects.toBeInstanceOf(StorageTransactionError)
+    await expect(repositories.images.get('a')).resolves.toBeUndefined()
+    await expect(repositories.circles.get('circle-bad')).resolves.toBeUndefined()
   })
 })

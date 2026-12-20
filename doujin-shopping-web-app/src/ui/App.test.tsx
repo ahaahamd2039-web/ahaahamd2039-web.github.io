@@ -64,10 +64,12 @@ function renderApp(
     options.controllerOverrides,
   )
   const shoppingController = {
+    getCircleImage: vi.fn(),
     getShoppingList: vi.fn(async (eventId: string) => ({
       eventId,
       circles: [],
       plannedTotal: 0,
+      thumbnails: {},
     })),
     createCircle: vi.fn(),
     updateCircle: vi.fn(),

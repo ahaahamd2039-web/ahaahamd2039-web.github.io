@@ -103,6 +103,10 @@ function createShoppingState(
       `circle-image-${suffix}`,
       dataSeed + circleIndex + 10,
     )
+    const circleThumbnail = createImage(
+      `circle-thumbnail-${suffix}`,
+      dataSeed + circleIndex + 50,
+    )
     const circle: Circle = {
       id: `circle-${suffix}`,
       eventId: events[eventIndex].id,
@@ -113,9 +117,10 @@ function createShoppingState(
       memo: `サークルメモ${dataSeed + circleIndex}`,
       referenceUrl: `https://example.com/${dataSeed}/${circleIndex}`,
       imageId: circleImage.id,
+      thumbnailImageId: circleThumbnail.id,
     }
     circles.push(circle)
-    images.push(circleImage)
+    images.push(circleImage, circleThumbnail)
     markers.push({
       id: `marker-${suffix}`,
       mapId: maps[eventIndex].id,
@@ -162,7 +167,11 @@ function modelAfterCircleDeletion(
     (item) => item.circleId === targetCircleId,
   )
   const deletedImageIds = new Set(
-    [targetCircle.imageId, ...targetItems.map((item) => item.imageId)].filter(
+    [
+      targetCircle.imageId,
+      targetCircle.thumbnailImageId,
+      ...targetItems.map((item) => item.imageId),
+    ].filter(
       (id): id is string => id !== null,
     ),
   )

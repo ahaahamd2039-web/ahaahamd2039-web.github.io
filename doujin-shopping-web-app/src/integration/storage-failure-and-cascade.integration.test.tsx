@@ -44,6 +44,7 @@ interface CompleteGraph {
   marker: Marker
   images: {
     circle: Image
+    thumbnail: Image
     item: Image
     map: Image
   }
@@ -84,6 +85,7 @@ async function seedCompleteGraph(suffix: string): Promise<CompleteGraph> {
       memo: '',
       referenceUrl: '',
       imageId: `circle-image-${suffix}`,
+      thumbnailImageId: `circle-thumbnail-${suffix}`,
     },
     item: {
       id: `item-${suffix}`,
@@ -113,6 +115,7 @@ async function seedCompleteGraph(suffix: string): Promise<CompleteGraph> {
     },
     images: {
       circle: image(`circle-image-${suffix}`),
+      thumbnail: image(`circle-thumbnail-${suffix}`),
       item: image(`item-image-${suffix}`),
       map: image(`map-image-${suffix}`),
     },
@@ -120,6 +123,7 @@ async function seedCompleteGraph(suffix: string): Promise<CompleteGraph> {
 
   await repositories.events.create(graph.event)
   await repositories.images.create(graph.images.circle)
+  await repositories.images.create(graph.images.thumbnail)
   await repositories.images.create(graph.images.item)
   await repositories.images.create(graph.images.map)
   await repositories.circles.create(graph.circle)
@@ -150,6 +154,10 @@ async function expectReferentialIntegrity(): Promise<void> {
     if (circle.imageId) {
       expect(imageIds, `${circle.id}の画像参照`).toContain(circle.imageId)
       referencedImageIds.add(circle.imageId)
+    }
+    if (circle.thumbnailImageId) {
+      expect(imageIds, `のサムネイル参照`).toContain(circle.thumbnailImageId)
+      referencedImageIds.add(circle.thumbnailImageId)
     }
   }
   for (const item of items) {
@@ -286,7 +294,7 @@ describe('保存失敗と画像失敗の横断統合', () => {
       controller.updateCircle(
         graph.circle.id,
         { memo: '保存してはいけない変更' },
-        new File(['broken'], 'broken.png', { type: 'image/png' }),
+        { image: new File(['broken'], 'broken.png', { type: 'image/png' }) },
       ),
     )
     await user.click(screen.getByRole('button', { name: '保存を実行' }))

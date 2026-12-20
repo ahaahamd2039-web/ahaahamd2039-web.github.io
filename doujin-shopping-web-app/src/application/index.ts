@@ -19,6 +19,12 @@ export {
   type SavingOperation,
 } from './controller'
 export {
+  loadCircleImage,
+  loadCircleThumbnails,
+  type CircleImageReader,
+  type CircleThumbnails,
+} from './circle-images'
+export {
   BrowserImageService,
   ObjectUrlRegistry,
   type DecodableImageElement,
@@ -51,6 +57,7 @@ export {
 } from './purchase-controller'
 export {
   ShoppingController,
+  type CircleImageFiles,
   type ShoppingCircleRepository,
   type ShoppingCircleView,
   type ShoppingEventRepository,

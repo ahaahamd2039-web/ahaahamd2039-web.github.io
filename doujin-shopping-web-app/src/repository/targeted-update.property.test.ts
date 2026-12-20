@@ -126,6 +126,7 @@ async function saveScenario(
         manualOrder: circleIndex,
         memo: `サークルメモ${circleIndex}`,
         referenceUrl: `https://example.com/${eventIndex}/${circleIndex}`,
+        thumbnailImageId: null,
         imageId: null,
       }
       circles.push(circle)

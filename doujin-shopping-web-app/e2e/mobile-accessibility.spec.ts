@@ -8,20 +8,56 @@ const itemId = 'e2e-mobile-item'
 
 const viewports = [320, 375, 390, 430] as const
 
-async function seedShoppingData(page: Page): Promise<void> {
+async function seedShoppingData(
+  page: Page,
+  options: { withImages?: boolean } = {},
+): Promise<void> {
   await page.goto('/events')
   await page.evaluate(
-    async ({ eventId, circleId, itemId }) => {
+    async ({ eventId, circleId, itemId, withImages }) => {
+      // 単色のPNGを実際に生成する。トランザクション開始前に作成してから保存する。
+      const createPng = (width: number, height: number, color: string) =>
+        new Promise<Blob>((resolve, reject) => {
+          const canvas = document.createElement('canvas')
+          canvas.width = width
+          canvas.height = height
+          const context = canvas.getContext('2d')!
+          context.fillStyle = color
+          context.fillRect(0, 0, width, height)
+          canvas.toBlob(
+            (blob) => (blob ? resolve(blob) : reject(new Error('PNG生成失敗'))),
+            'image/png',
+          )
+        })
+      const largeBlob = withImages ? await createPng(1600, 1200, '#2563eb') : null
+      const thumbnailBlob = withImages ? await createPng(96, 96, '#f97316') : null
+      // バージョンを指定せず、アプリが作成した現在のDBをそのまま開く。
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('doujin-shopping-db', 2)
+        const request = indexedDB.open('doujin-shopping-db')
         request.addEventListener('success', () => resolve(request.result))
         request.addEventListener('error', () => reject(request.error))
       })
 
       const transaction = database.transaction(
-        ['events', 'circles', 'items'],
+        ['events', 'circles', 'items', 'images'],
         'readwrite',
       )
+      if (largeBlob && thumbnailBlob) {
+        transaction.objectStore('images').put({
+          id: 'e2e-circle-image',
+          data: largeBlob,
+          mimeType: 'image/png',
+          width: 1600,
+          height: 1200,
+        })
+        transaction.objectStore('images').put({
+          id: 'e2e-circle-thumbnail',
+          data: thumbnailBlob,
+          mimeType: 'image/png',
+          width: 96,
+          height: 96,
+        })
+      }
       transaction.objectStore('events').put({
         id: eventId,
         name: 'スマートフォン表示確認イベント',
@@ -40,7 +76,8 @@ async function seedShoppingData(page: Page): Promise<void> {
         manualOrder: 0,
         memo: '',
         referenceUrl: '',
-        imageId: null,
+        imageId: withImages ? 'e2e-circle-image' : null,
+        thumbnailImageId: withImages ? 'e2e-circle-thumbnail' : null,
       })
       transaction.objectStore('items').put({
         id: itemId,
@@ -62,7 +99,7 @@ async function seedShoppingData(page: Page): Promise<void> {
       })
       database.close()
     },
-    { eventId, circleId, itemId },
+    { eventId, circleId, itemId, withImages: options.withImages ?? false },
   )
 }
 
@@ -269,3 +306,54 @@ test('テーマ切り替えは44px以上で、選択が再読み込み後も維�
   )
   expect(background).toBe('rgb(15, 23, 42)')
 })
+
+for (const route of ['list', 'shop'] as const) {
+  test(`サークル画像: ${route}画面でサムネイルから拡大でき、320pxでも44px以上・横スクロールなしで収まる`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await seedShoppingData(page, { withImages: true })
+    await page.goto(`/events/${eventId}/${route}`)
+
+    const trigger = page.getByRole('button', {
+      name: 'アクセシビリティ確認サークルの画像を拡大',
+    })
+    await expect(trigger).toBeVisible()
+    const triggerBox = await trigger.boundingBox()
+    expect(triggerBox!.width).toBeGreaterThanOrEqual(44)
+    expect(triggerBox!.height).toBeGreaterThanOrEqual(44)
+    const thumbnail = trigger.locator('img')
+    await expect(thumbnail).toBeVisible()
+    const thumbnailBox = await thumbnail.boundingBox()
+    expect(thumbnailBox!.width).toBeLessThanOrEqual(64)
+    await expectNoHorizontalPageScroll(page)
+
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value
+      }, theme)
+      await trigger.click()
+      const dialog = page.getByRole('dialog', {
+        name: 'アクセシビリティ確認サークルの画像',
+      })
+      const largeImage = dialog.getByRole('img', {
+        name: 'アクセシビリティ確認サークルの画像',
+      })
+      await expect(largeImage).toBeVisible()
+      await expect
+        .poll(() => largeImage.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBe(1600)
+      const imageBox = await largeImage.boundingBox()
+      expect(imageBox!.x).toBeGreaterThanOrEqual(0)
+      expect(imageBox!.x + imageBox!.width).toBeLessThanOrEqual(320)
+      expect(imageBox!.y + imageBox!.height).toBeLessThanOrEqual(640)
+      await expectNoHorizontalPageScroll(page)
+
+      const closeBox = await dialog.getByRole('button', { name: '閉じる' }).boundingBox()
+      expect(closeBox!.height).toBeGreaterThanOrEqual(44)
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await expect(trigger).toBeFocused()
+    }
+  })
+}

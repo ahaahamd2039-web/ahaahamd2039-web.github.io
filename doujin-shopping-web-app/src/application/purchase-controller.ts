@@ -8,10 +8,17 @@ import {
   validatePurchaseStatusCommand,
   type CircleRecord,
   type EventRecord,
+  type Image,
   type ItemRecord,
   type PurchaseStatus,
   type PurchaseStatusCommand,
 } from '../domain'
+import {
+  loadCircleImage,
+  loadCircleThumbnails,
+  type CircleImageReader,
+  type CircleThumbnails,
+} from './circle-images'
 import type { ApplicationDependencies } from './dependencies'
 
 /** PurchaseControllerが利用するイベント読み取り境界。 */
@@ -21,6 +28,7 @@ export interface PurchaseEventRepository {
 
 /** PurchaseControllerが利用するサークル読み取り境界。 */
 export interface PurchaseCircleRepository {
+  get(circleId: string): Promise<CircleRecord | undefined>
   listByEvent(eventId: string): Promise<CircleRecord[]>
 }
 
@@ -37,6 +45,7 @@ export interface PurchaseRepositories {
   readonly events: PurchaseEventRepository
   readonly circles: PurchaseCircleRepository
   readonly items: PurchaseItemRepository
+  readonly images: CircleImageReader
 }
 
 export type PurchaseFilter = PurchaseStatus | 'all'
@@ -55,6 +64,8 @@ export interface PurchaseView {
   readonly items: PurchaseItemView[]
   readonly counts: Readonly<Record<PurchaseStatus, number>>
   readonly actualTotal: number
+  /** 表示中の頒布物を持つサークルのサムネイル。サークルIDをキーにする。 */
+  readonly thumbnails: CircleThumbnails
 }
 
 /**
@@ -85,6 +96,17 @@ export class PurchaseController {
         ? allItems
         : filterByStatus(allItems, validatedFilter)
 
+    const visibleCircles = [
+      ...new Set(displayedItems.map(({ circleId }) => circleId)),
+    ].flatMap((circleId) => {
+      const circle = circleById.get(circleId)
+      return circle ? [circle] : []
+    })
+    const thumbnails = await loadCircleThumbnails(
+      visibleCircles,
+      this.dependencies.repositories.images,
+    )
+
     return {
       eventId,
       filter: validatedFilter,
@@ -102,7 +124,17 @@ export class PurchaseController {
       }),
       counts: countByStatus(allItems),
       actualTotal: actualTotal(allItems),
+      thumbnails,
     }
+  }
+
+  /** 拡大表示用のサークル画像を読み込む。未登録の場合は undefined を返す。 */
+  async getCircleImage(circleId: string): Promise<Image | undefined> {
+    const circle = await this.dependencies.repositories.circles.get(circleId)
+    if (!circle) {
+      throw new NotFoundError('サークル', circleId)
+    }
+    return loadCircleImage(circle, this.dependencies.repositories.images)
   }
 
   async changeStatus(

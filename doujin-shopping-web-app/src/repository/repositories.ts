@@ -45,6 +45,11 @@ const ENTITY_NAMES = {
   image: '画像',
 } as const
 
+/** 旧レコードで欠落している thumbnailImageId を null として扱う。 */
+export function normalizeCircle(circle: Circle): Circle {
+  return { ...circle, thumbnailImageId: circle.thumbnailImageId ?? null }
+}
+
 function isQuotaError(error: unknown): boolean {
   return (
     error instanceof DOMException &&
@@ -116,6 +121,18 @@ async function required<T>(
   return value
 }
 
+/** 新しい画像が、サークルの拡大画像またはサムネイルとして参照されていることを確認する。 */
+function assertImagesReferenced(circle: Circle, images: readonly Image[]): void {
+  const ids = new Set(images.map(({ id }) => id))
+  const referenced = new Set([circle.imageId, circle.thumbnailImageId])
+  if (
+    ids.size !== images.length ||
+    images.some(({ id }) => !referenced.has(id))
+  ) {
+    throw new StorageTransactionError('サークルと画像の関連付けが正しくありません。')
+  }
+}
+
 export class EventRepository {
   private readonly provider: DatabaseProvider
 
@@ -171,6 +188,7 @@ export class EventRepository {
 
         for (const circle of circles) {
           if (circle.imageId) imageIds.add(circle.imageId)
+          if (circle.thumbnailImageId) imageIds.add(circle.thumbnailImageId)
           const items = await itemsStore.index('circleId').getAll(circle.id)
           for (const item of items) {
             if (item.imageId) imageIds.add(item.imageId)
@@ -210,66 +228,71 @@ export class CircleRepository {
     })
   }
 
-  /** サークルと新しい画像を同じトランザクションで保存する。 */
-  async createWithImage(circle: Circle, image: Image): Promise<Circle> {
-    if (circle.imageId !== image.id) {
-      throw new StorageTransactionError('サークルと画像の関連付けが正しくありません。')
-    }
+  /** サークルと新しい画像（拡大画像・サムネイル）を同じトランザクションで保存する。 */
+  async createWithImages(
+    circle: Circle,
+    images: readonly Image[],
+  ): Promise<Circle> {
+    assertImagesReferenced(circle, images)
     return runWrite(this.provider, ['circles', 'images'], async (transaction) => {
-      await transaction.objectStore('images').add(image)
+      for (const image of images) await transaction.objectStore('images').add(image)
       await transaction.objectStore('circles').add(circle)
       return circle
     })
   }
 
   async get(id: string): Promise<Circle | undefined> {
-    return runRead(async () => (await this.provider.open()).get('circles', id))
+    return runRead(async () => {
+      const circle = await (await this.provider.open()).get('circles', id)
+      return circle && normalizeCircle(circle)
+    })
   }
 
   async list(): Promise<Circle[]> {
-    return runRead(async () => (await this.provider.open()).getAll('circles'))
+    return runRead(async () =>
+      (await (await this.provider.open()).getAll('circles')).map(normalizeCircle),
+    )
   }
 
   async listByEvent(eventId: string): Promise<Circle[]> {
     return runRead(async () =>
-      (await this.provider.open()).getAllFromIndex('circles', 'eventId', eventId),
+      (
+        await (await this.provider.open()).getAllFromIndex('circles', 'eventId', eventId)
+      ).map(normalizeCircle),
     )
   }
 
-  async update(id: string, patch: CirclePatch): Promise<Circle> {
-    return runWrite(this.provider, ['circles'], async (transaction) => {
-      const store = transaction.objectStore('circles')
-      const current = await required(await store.get(id), ENTITY_NAMES.circle, id)
-      const updated = { ...current, ...patch }
-      await store.put(updated)
-      return updated
-    })
-  }
-
-  /** 画像の差し替えとサークル更新を原子的に行い、以前の画像を削除する。 */
-  async updateWithImage(
+  /**
+   * サークルを更新する。新しい画像は同じトランザクションで保存し、
+   * 参照されなくなった以前の画像（差し替え・取り消し後）は同時に削除する。
+   */
+  async update(
     id: string,
     patch: CirclePatch,
-    image: Image,
+    newImages: readonly Image[] = [],
   ): Promise<Circle> {
-    if (patch.imageId !== image.id) {
-      throw new StorageTransactionError('サークルと画像の関連付けが正しくありません。')
-    }
     return runWrite(this.provider, ['circles', 'images'], async (transaction) => {
       const circles = transaction.objectStore('circles')
       const images = transaction.objectStore('images')
-      const current = await required(await circles.get(id), ENTITY_NAMES.circle, id)
+      const current = normalizeCircle(
+        await required(await circles.get(id), ENTITY_NAMES.circle, id),
+      )
       const updated = { ...current, ...patch }
-      await images.add(image)
+      assertImagesReferenced(updated, newImages)
+      for (const image of newImages) await images.add(image)
       await circles.put(updated)
-      if (current.imageId && current.imageId !== image.id) {
-        await images.delete(current.imageId)
+      for (const previousId of [current.imageId, current.thumbnailImageId]) {
+        if (
+          previousId &&
+          previousId !== updated.imageId &&
+          previousId !== updated.thumbnailImageId
+        ) {
+          await images.delete(previousId)
+        }
       }
       return updated
     })
   }
-
-  /** イベント内の手動順を単一トランザクションで振り直す。 */
   async reorder(
     eventId: string,
     orderedCircleIds: readonly string[],
@@ -290,7 +313,7 @@ export class CircleRepository {
       }
 
       const reordered = orderedCircleIds.map((id, manualOrder) => ({
-        ...(circlesById.get(id) as Circle),
+        ...normalizeCircle(circlesById.get(id) as Circle),
         manualOrder,
       }))
       for (const circle of reordered) await store.put(circle)
@@ -310,6 +333,7 @@ export class CircleRepository {
         const imagesStore = transaction.objectStore('images')
         const imageIds = new Set<string>()
         if (circle.imageId) imageIds.add(circle.imageId)
+        if (circle.thumbnailImageId) imageIds.add(circle.thumbnailImageId)
 
         const items = await itemsStore.index('circleId').getAll(id)
         for (const item of items) {
@@ -334,18 +358,6 @@ export class ItemRepository {
 
   async create(item: Item): Promise<Item> {
     return runWrite(this.provider, ['items'], async (transaction) => {
-      await transaction.objectStore('items').add(item)
-      return item
-    })
-  }
-
-  /** 頒布物と新しい画像を同じトランザクションで保存する。 */
-  async createWithImage(item: Item, image: Image): Promise<Item> {
-    if (item.imageId !== image.id) {
-      throw new StorageTransactionError('頒布物と画像の関連付けが正しくありません。')
-    }
-    return runWrite(this.provider, ['items', 'images'], async (transaction) => {
-      await transaction.objectStore('images').add(image)
       await transaction.objectStore('items').add(item)
       return item
     })
@@ -386,29 +398,6 @@ export class ItemRepository {
       const current = await required(await store.get(id), ENTITY_NAMES.item, id)
       const updated = { ...current, ...patch }
       await store.put(updated)
-      return updated
-    })
-  }
-
-  /** 画像の差し替えと頒布物更新を原子的に行い、以前の画像を削除する。 */
-  async updateWithImage(
-    id: string,
-    patch: ItemPatch,
-    image: Image,
-  ): Promise<Item> {
-    if (patch.imageId !== image.id) {
-      throw new StorageTransactionError('頒布物と画像の関連付けが正しくありません。')
-    }
-    return runWrite(this.provider, ['items', 'images'], async (transaction) => {
-      const items = transaction.objectStore('items')
-      const images = transaction.objectStore('images')
-      const current = await required(await items.get(id), ENTITY_NAMES.item, id)
-      const updated = { ...current, ...patch }
-      await images.add(image)
-      await items.put(updated)
-      if (current.imageId && current.imageId !== image.id) {
-        await images.delete(current.imageId)
-      }
       return updated
     })
   }

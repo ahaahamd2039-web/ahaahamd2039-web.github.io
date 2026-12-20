@@ -236,6 +236,8 @@ export function validateCircleInput(input: CircleInput): CircleInput {
       '手動順',
     ),
     referenceUrl: validateHttpUrl(input.referenceUrl),
+    // 旧データや呼び出し元の省略は「サムネイルなし」として扱う。
+    thumbnailImageId: input.thumbnailImageId ?? null,
   }
 }
 

@@ -94,6 +94,7 @@ function createState(
         manualOrder: markerIndex,
         memo: `サークルメモ${suffix}`,
         referenceUrl: '',
+        thumbnailImageId: null,
         imageId: null,
       })
       markers.push({

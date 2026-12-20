@@ -28,6 +28,7 @@ const firstCircle: CircleRecord = {
   memo: '',
   referenceUrl: '',
   imageId: null,
+  thumbnailImageId: null,
 }
 
 const secondCircle: CircleRecord = {
@@ -40,6 +41,7 @@ const secondCircle: CircleRecord = {
   memo: '',
   referenceUrl: '',
   imageId: null,
+  thumbnailImageId: null,
 }
 
 const view: ShoppingListView = {
@@ -89,6 +91,7 @@ const view: ShoppingListView = {
     },
   ],
   plannedTotal: 1_500,
+  thumbnails: {},
 }
 
 function renderPage(controller: ShoppingListController) {
@@ -111,6 +114,7 @@ describe('ShoppingListPage', () => {
     const user = userEvent.setup()
     const getShoppingList = vi.fn().mockResolvedValue(view)
     const controller: ShoppingListController = {
+      getCircleImage: vi.fn(),
       getShoppingList,
       createCircle: vi.fn(),
       updateCircle: vi.fn(),
@@ -152,6 +156,7 @@ describe('ShoppingListPage', () => {
       { ...firstCircle, manualOrder: 1 },
     ])
     const controller: ShoppingListController = {
+      getCircleImage: vi.fn(),
       getShoppingList,
       createCircle: vi.fn(),
       updateCircle: vi.fn(),
@@ -209,6 +214,7 @@ describe('ShoppingListPage', () => {
     }
     const createCircle = vi.fn().mockResolvedValue(createdCircle)
     const controller: ShoppingListController = {
+      getCircleImage: vi.fn(),
       getShoppingList: vi.fn()
         .mockResolvedValueOnce(view)
         .mockResolvedValue(reloadedView),
@@ -230,7 +236,7 @@ describe('ShoppingListPage', () => {
     await user.type(screen.getByLabelText('参照URL'), 'https://example.com/circle')
     await user.type(screen.getByLabelText('メモ'), '立ち寄りメモ')
     const image = new File(['png'], 'circle.png', { type: 'image/png' })
-    await user.upload(screen.getByLabelText('画像'), image)
+    await user.upload(screen.getByLabelText('拡大表示用の画像'), image)
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '保存' }))
 
     await waitFor(() => {
@@ -244,8 +250,9 @@ describe('ShoppingListPage', () => {
           memo: '立ち寄りメモ',
           referenceUrl: 'https://example.com/circle',
           imageId: null,
+          thumbnailImageId: null,
         },
-        image,
+        { image, thumbnail: undefined },
       )
     })
     const createdCard = await screen.findByRole('article', { name: '新規サークル' })
@@ -267,6 +274,7 @@ describe('ShoppingListPage', () => {
       name: '新刊改訂版',
     })
     const controller: ShoppingListController = {
+      getCircleImage: vi.fn(),
       getShoppingList: vi.fn().mockResolvedValue(view),
       createCircle: vi.fn(),
       updateCircle: vi.fn(),
@@ -305,16 +313,13 @@ describe('ShoppingListPage', () => {
           name: '新刊改訂版',
           plannedUnitPrice: 800,
           desiredQuantity: 2,
-          imageId: null,
         }),
-        undefined,
       )
     })
   })
 
-  it('頒布物の全項目と画像を指定サークルへ保存し、再取得した値を表示する', async () => {
+  it('頒布物の全項目を指定サークルへ保存し、画像入力欄を表示しない', async () => {
     const user = userEvent.setup()
-    const image = new File(['webp'], 'item.webp', { type: 'image/webp' })
     const createdItem = {
       id: 'item-new',
       circleId: firstCircle.id,
@@ -322,7 +327,7 @@ describe('ShoppingListPage', () => {
       plannedUnitPrice: 900,
       desiredQuantity: 3,
       memo: '新刊と一緒に購入',
-      imageId: 'item-image-new',
+      imageId: null,
       status: 'unprocessed' as const,
       actualUnitPrice: null,
       purchasedQuantity: null,
@@ -345,6 +350,7 @@ describe('ShoppingListPage', () => {
     }
     const createItem = vi.fn().mockResolvedValue(createdItem)
     const controller: ShoppingListController = {
+      getCircleImage: vi.fn(),
       getShoppingList: vi.fn()
         .mockResolvedValueOnce(view)
         .mockResolvedValue(reloadedView),
@@ -366,7 +372,8 @@ describe('ShoppingListPage', () => {
     await user.clear(screen.getByLabelText('希望数 *'))
     await user.type(screen.getByLabelText('希望数 *'), '3')
     await user.type(screen.getByLabelText('メモ'), '新刊と一緒に購入')
-    await user.upload(screen.getByLabelText('画像'), image)
+    expect(screen.queryByLabelText('画像')).not.toBeInTheDocument()
+    expect(screen.queryByText(/JPEG/)).not.toBeInTheDocument()
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '保存' }))
 
     await waitFor(() => {
@@ -377,9 +384,7 @@ describe('ShoppingListPage', () => {
           plannedUnitPrice: 900,
           desiredQuantity: 3,
           memo: '新刊と一緒に購入',
-          imageId: null,
         },
-        image,
       )
     })
     const itemHeading = await screen.findByRole('heading', { name: '限定本' })
@@ -391,7 +396,6 @@ describe('ShoppingListPage', () => {
     expect(screen.getByLabelText('予定単価 *')).toHaveValue(900)
     expect(screen.getByLabelText('希望数 *')).toHaveValue(3)
     expect(screen.getByLabelText('メモ')).toHaveValue('新刊と一緒に購入')
-    expect(screen.getByText(/現在の画像は新しい画像を選ぶまで維持されます/)).toBeInTheDocument()
   })
 
   it('必須・数値・URLの入力エラーを表示し、不正なデータを保存しない', async () => {
@@ -399,6 +403,7 @@ describe('ShoppingListPage', () => {
     const createCircle = vi.fn()
     const createItem = vi.fn()
     const controller: ShoppingListController = {
+      getCircleImage: vi.fn(),
       getShoppingList: vi.fn().mockResolvedValue(view),
       createCircle,
       updateCircle: vi.fn(),
@@ -448,6 +453,7 @@ describe('ShoppingListPage', () => {
     const deleteCircle = vi.fn().mockResolvedValue(undefined)
     const deleteItem = vi.fn().mockResolvedValue(undefined)
     const controller: ShoppingListController = {
+      getCircleImage: vi.fn(),
       getShoppingList: vi.fn().mockResolvedValue(view),
       createCircle: vi.fn(),
       updateCircle: vi.fn(),
@@ -493,6 +499,7 @@ describe('ShoppingListPage', () => {
     const decodeError = new ImageDecodeError('画像を読み取れませんでした。')
     const updateCircle = vi.fn().mockRejectedValue(decodeError)
     const controller: ShoppingListController = {
+      getCircleImage: vi.fn(),
       getShoppingList: vi.fn().mockResolvedValue(imageView),
       createCircle: vi.fn(),
       updateCircle,
@@ -507,7 +514,7 @@ describe('ShoppingListPage', () => {
     const card = await screen.findByRole('article', { name: '第一サークル' })
     await user.click(within(card).getAllByRole('button', { name: '編集' })[0])
     const brokenImage = new File(['broken'], 'broken.png', { type: 'image/png' })
-    await user.upload(screen.getByLabelText('画像'), brokenImage)
+    await user.upload(screen.getByLabelText('拡大表示用の画像'), brokenImage)
     await user.type(screen.getByLabelText('メモ'), '保存してはいけない変更')
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '保存' }))
 
@@ -516,7 +523,7 @@ describe('ShoppingListPage', () => {
     expect(updateCircle).toHaveBeenCalledWith(
       firstCircle.id,
       expect.objectContaining({ imageId: 'existing-image' }),
-      brokenImage,
+      { image: brokenImage, thumbnail: undefined },
     )
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '第一サークル' })).toBeInTheDocument()

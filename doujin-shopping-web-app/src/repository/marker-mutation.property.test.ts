@@ -91,6 +91,7 @@ async function seedScenario(
       manualOrder: index,
       memo: '',
       referenceUrl: '',
+      thumbnailImageId: null,
       imageId: null,
     }),
   )

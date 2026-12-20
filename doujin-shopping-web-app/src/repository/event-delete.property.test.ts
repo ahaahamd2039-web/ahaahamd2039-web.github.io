@@ -20,6 +20,7 @@ import { createRepositories } from './repositories'
 type EventGraphSpec = {
   circles: Array<{
     hasImage: boolean
+    hasThumbnail: boolean
     itemImages: boolean[]
   }>
   mapCount: number
@@ -43,6 +44,7 @@ const graphSpecArbitrary = fc.record({
   circles: fc.array(
     fc.record({
       hasImage: fc.boolean(),
+      hasThumbnail: fc.boolean(),
       itemImages: fc.array(fc.boolean(), { minLength: 1, maxLength: 3 }),
     }),
     { minLength: 1, maxLength: 3 },
@@ -110,6 +112,9 @@ function buildReferenceModel(eventSpecs: readonly EventGraphSpec[]): ReferenceMo
       const circleImageId = circleSpec.hasImage
         ? `image-${circleId}`
         : null
+      const circleThumbnailId = circleSpec.hasThumbnail
+        ? `thumbnail-${circleId}`
+        : null
       model.circles.push({
         id: circleId,
         eventId,
@@ -120,8 +125,10 @@ function buildReferenceModel(eventSpecs: readonly EventGraphSpec[]): ReferenceMo
         memo: `サークルメモ${circleIndex}`,
         referenceUrl: `https://example.com/${circleId}`,
         imageId: circleImageId,
+        thumbnailImageId: circleThumbnailId,
       })
       if (circleImageId) model.images.push(createImage(circleImageId))
+      if (circleThumbnailId) model.images.push(createImage(circleThumbnailId))
 
       circleSpec.itemImages.forEach((hasImage, itemIndex) => {
         const itemId = `item-${eventIndex}-${circleIndex}-${itemIndex}`
@@ -178,6 +185,9 @@ function deleteEventFromReference(
 
   for (const circle of model.circles) {
     if (circleIds.has(circle.id) && circle.imageId) imageIds.add(circle.imageId)
+    if (circleIds.has(circle.id) && circle.thumbnailImageId) {
+      imageIds.add(circle.thumbnailImageId)
+    }
   }
   for (const item of model.items) {
     if (itemIds.has(item.id) && item.imageId) imageIds.add(item.imageId)

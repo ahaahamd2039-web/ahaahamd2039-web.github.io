@@ -11,7 +11,7 @@ import { useAppStatus } from '../shell/AppStatus'
 
 export interface ItemFormProps {
   initialItem?: ItemRecord
-  save(input: ItemInput, imageFile?: File): Promise<ItemRecord>
+  save(input: ItemInput): Promise<ItemRecord>
   onSaved(item: ItemRecord): void
   onCancel(): void
 }
@@ -24,7 +24,6 @@ type ItemDraft = {
   plannedUnitPrice: string
   desiredQuantity: string
   memo: string
-  imageId: string | null
 }
 
 function initialDraft(item: ItemRecord | undefined): ItemDraft {
@@ -34,14 +33,12 @@ function initialDraft(item: ItemRecord | undefined): ItemDraft {
         plannedUnitPrice: String(item.plannedUnitPrice),
         desiredQuantity: String(item.desiredQuantity),
         memo: item.memo,
-        imageId: item.imageId,
       }
     : {
         name: '',
         plannedUnitPrice: '0',
         desiredQuantity: '1',
         memo: '',
-        imageId: null,
       }
 }
 
@@ -55,11 +52,10 @@ function fieldErrorsFrom(error: ValidationError): FieldErrors {
   return errors
 }
 
-/** 頒布物の全編集項目と画像選択を扱うダイアログフォーム。 */
+/** 頒布物の全編集項目を扱うダイアログフォーム。 */
 export function ItemForm({ initialItem, save, onSaved, onCancel }: ItemFormProps) {
   const notifier = useAppStatus()
   const [draft, setDraft] = useState(() => initialDraft(initialItem))
-  const [imageFile, setImageFile] = useState<File>()
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<string>()
   const [saving, setSaving] = useState(false)
@@ -83,7 +79,6 @@ export function ItemForm({ initialItem, save, onSaved, onCancel }: ItemFormProps
         plannedUnitPrice: draft.plannedUnitPrice.trim() === '' ? Number.NaN : Number(draft.plannedUnitPrice),
         desiredQuantity: draft.desiredQuantity.trim() === '' ? Number.NaN : Number(draft.desiredQuantity),
         memo: draft.memo,
-        imageId: draft.imageId,
       }
       let validated: ItemInput
       try {
@@ -101,7 +96,7 @@ export function ItemForm({ initialItem, save, onSaved, onCancel }: ItemFormProps
       setSaving(true)
       try {
         await runSavingOperation({
-          execute: () => save(validated, imageFile),
+          execute: () => save(validated),
           updateScreen: onSaved,
           notifier,
           processingMessage: '頒布物を保存しています。',
@@ -117,7 +112,7 @@ export function ItemForm({ initialItem, save, onSaved, onCancel }: ItemFormProps
         setSaving(false)
       }
     },
-    [draft, imageFile, notifier, onSaved, save],
+    [draft, notifier, onSaved, save],
   )
 
   const title = initialItem ? '頒布物を編集' : '頒布物を追加'
@@ -175,23 +170,6 @@ export function ItemForm({ initialItem, save, onSaved, onCancel }: ItemFormProps
           <div className="form-field">
             <label htmlFor="item-memo">メモ</label>
             <textarea id="item-memo" rows={4} value={draft.memo} onChange={(event) => updateField('memo', event.target.value)} />
-          </div>
-
-          <div className="form-field">
-            <label htmlFor="item-image">画像</label>
-            <input
-              id="item-image"
-              type="file"
-              accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-              onChange={(event) => {
-                setImageFile(event.target.files?.[0])
-                setFormError(undefined)
-              }}
-            />
-            <p className="form-field__hint">
-              JPEG、PNG、WebPに対応しています。
-              {initialItem?.imageId && !imageFile ? ' 現在の画像は新しい画像を選ぶまで維持されます。' : ''}
-            </p>
           </div>
 
           {formError && <p className="entity-form__error" role="alert">{formError}</p>}

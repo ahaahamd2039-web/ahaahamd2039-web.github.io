@@ -45,6 +45,7 @@ const defaultShoppingController = new ShoppingController(
     events: defaultRepositories.events,
     circles: defaultRepositories.circles,
     items: defaultRepositories.items,
+    images: defaultRepositories.images,
   }),
 )
 const defaultMapController = new MapController(
@@ -58,12 +59,14 @@ const defaultMapController = new MapController(
   }),
   new BrowserImageService(),
 )
+/** 会場マップ・サークル画像で共有する、Object URLの生成と解放を管理するレジストリ。 */
 const defaultMapImageUrls = new ObjectUrlRegistry()
 const defaultPurchaseController = new PurchaseController(
   createApplicationDependencies({
     events: defaultRepositories.events,
     circles: defaultRepositories.circles,
     items: defaultRepositories.items,
+    images: defaultRepositories.images,
   }),
 )
 
@@ -114,7 +117,12 @@ export function App({
           <Route index element={<Navigate to="list" replace />} />
           <Route
             path="list"
-            element={<ShoppingListPage controller={shoppingController} />}
+            element={
+              <ShoppingListPage
+                controller={shoppingController}
+                imageUrls={mapImageUrls}
+              />
+            }
           />
           <Route
             path="maps"
@@ -124,7 +132,12 @@ export function App({
           />
           <Route
             path="shop"
-            element={<ShoppingModePage controller={purchaseController} />}
+            element={
+              <ShoppingModePage
+                controller={purchaseController}
+                imageUrls={mapImageUrls}
+              />
+            }
           />
         </Route>
         <Route path="*" element={<Navigate to="/events" replace />} />

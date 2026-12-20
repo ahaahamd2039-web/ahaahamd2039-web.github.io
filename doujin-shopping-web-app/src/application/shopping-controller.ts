@@ -14,10 +14,17 @@ import {
   type CircleRecord,
   type EventRecord,
   type Image,
+  type ImageInput,
   type ItemInput,
   type ItemPatch,
   type ItemRecord,
 } from '../domain'
+import {
+  loadCircleImage,
+  loadCircleThumbnails,
+  type CircleImageReader,
+  type CircleThumbnails,
+} from './circle-images'
 import type { ApplicationDependencies } from './dependencies'
 import { BrowserImageService, type ImageService } from './image-service'
 
@@ -31,12 +38,14 @@ export interface ShoppingCircleRepository {
   get(circleId: string): Promise<CircleRecord | undefined>
   listByEvent(eventId: string): Promise<CircleRecord[]>
   create(circle: CircleRecord): Promise<CircleRecord>
-  createWithImage(circle: CircleRecord, image: Image): Promise<CircleRecord>
-  update(circleId: string, patch: CirclePatch): Promise<CircleRecord>
-  updateWithImage(
+  createWithImages(
+    circle: CircleRecord,
+    images: readonly Image[],
+  ): Promise<CircleRecord>
+  update(
     circleId: string,
     patch: CirclePatch,
-    image: Image,
+    newImages?: readonly Image[],
   ): Promise<CircleRecord>
   reorder(eventId: string, orderedCircleIds: readonly string[]): Promise<CircleRecord[]>
   delete(circleId: string): Promise<void>
@@ -46,13 +55,7 @@ export interface ShoppingCircleRepository {
 export interface ShoppingItemRepository {
   listByCircle(circleId: string): Promise<ItemRecord[]>
   create(item: ItemRecord): Promise<ItemRecord>
-  createWithImage(item: ItemRecord, image: Image): Promise<ItemRecord>
   update(itemId: string, patch: ItemPatch): Promise<ItemRecord>
-  updateWithImage(
-    itemId: string,
-    patch: ItemPatch,
-    image: Image,
-  ): Promise<ItemRecord>
   delete(itemId: string): Promise<void>
 }
 
@@ -60,6 +63,15 @@ export interface ShoppingRepositories {
   readonly events: ShoppingEventRepository
   readonly circles: ShoppingCircleRepository
   readonly items: ShoppingItemRepository
+  readonly images: CircleImageReader
+}
+
+/** サークル保存時に選択された画像ファイル。未指定の画像は既存のまま維持する。 */
+export interface CircleImageFiles {
+  /** 拡大表示用の画像。 */
+  readonly image?: File
+  /** 一覧表示用のサムネイル画像。 */
+  readonly thumbnail?: File
 }
 
 /** 頒布物と、その予定金額をまとめた表示用データ。 */
@@ -80,6 +92,8 @@ export interface ShoppingListView {
   readonly eventId: string
   readonly circles: ShoppingCircleView[]
   readonly plannedTotal: number
+  /** サークルIDごとのサムネイル。未登録のサークルは含まれない。 */
+  readonly thumbnails: CircleThumbnails
 }
 
 /**
@@ -132,63 +146,85 @@ export class ShoppingController {
       eventId,
       circles: circleViews,
       plannedTotal: plannedTotal(allItems),
+      thumbnails: await loadCircleThumbnails(
+        circles,
+        this.dependencies.repositories.images,
+      ),
     }
+  }
+
+  /** 拡大表示用のサークル画像を読み込む。未登録の場合は undefined を返す。 */
+  async getCircleImage(circleId: string): Promise<Image | undefined> {
+    const circle = await this.requireCircle(circleId)
+    return loadCircleImage(circle, this.dependencies.repositories.images)
   }
 
   async createCircle(
     eventId: string,
     input: CircleInput,
-    imageFile?: File,
+    files: CircleImageFiles = {},
   ): Promise<CircleRecord> {
     const validatedInput = validateCircleInput(input)
     await this.requireEvent(eventId)
 
     // 実デコードに成功するまで永続化を開始しない。
-    const decodedImage = imageFile
-      ? await this.imageService.decode(imageFile)
-      : undefined
-    const imageId = decodedImage
-      ? this.dependencies.uuidGenerator.generate()
-      : validatedInput.imageId
+    const decoded = await this.decodeCircleImages(files)
     const circle: CircleRecord = {
-      id: this.dependencies.uuidGenerator.generate(),
-      eventId,
       ...validatedInput,
-      imageId,
+      id: '',
+      eventId,
+      imageId: validatedInput.imageId,
+      thumbnailImageId: validatedInput.thumbnailImageId,
     }
-    if (!decodedImage || !imageId) {
+    const newImages: Image[] = []
+    if (decoded.image) {
+      circle.imageId = this.dependencies.uuidGenerator.generate()
+      newImages.push({ id: circle.imageId, ...decoded.image })
+    }
+    if (decoded.thumbnail) {
+      circle.thumbnailImageId = this.dependencies.uuidGenerator.generate()
+      newImages.push({ id: circle.thumbnailImageId, ...decoded.thumbnail })
+    }
+    circle.id = this.dependencies.uuidGenerator.generate()
+
+    if (newImages.length === 0) {
       return this.dependencies.repositories.circles.create(circle)
     }
-
-    return this.dependencies.repositories.circles.createWithImage(circle, {
-      id: imageId,
-      ...decodedImage,
-    })
-  }
-
-  async updateCircle(
-    circleId: string,
-    patch: CirclePatch,
-    imageFile?: File,
-  ): Promise<CircleRecord> {
-    const validatedPatch = validateCirclePatch(patch)
-    if (!imageFile) {
-      return this.dependencies.repositories.circles.update(
-        circleId,
-        validatedPatch,
-      )
-    }
-
-    // デコード失敗時は更新トランザクションを開始せず、既存画像を維持する。
-    const decodedImage = await this.imageService.decode(imageFile)
-    const imageId = this.dependencies.uuidGenerator.generate()
-    return this.dependencies.repositories.circles.updateWithImage(
-      circleId,
-      { ...validatedPatch, imageId },
-      { id: imageId, ...decodedImage },
+    return this.dependencies.repositories.circles.createWithImages(
+      circle,
+      newImages,
     )
   }
 
+  /**
+   * サークルを更新する。画像ファイルは実デコードに成功した場合だけ保存し、
+   * 失敗時は既存データを変更しない。thumbnailImageId に null を渡すとサムネイルを削除する。
+   */
+  async updateCircle(
+    circleId: string,
+    patch: CirclePatch,
+    files: CircleImageFiles = {},
+  ): Promise<CircleRecord> {
+    const validatedPatch = validateCirclePatch(patch)
+    const decoded = await this.decodeCircleImages(files)
+    const finalPatch: CirclePatch = { ...validatedPatch }
+    const newImages: Image[] = []
+    if (decoded.image) {
+      const id = this.dependencies.uuidGenerator.generate()
+      finalPatch.imageId = id
+      newImages.push({ id, ...decoded.image })
+    }
+    if (decoded.thumbnail) {
+      const id = this.dependencies.uuidGenerator.generate()
+      finalPatch.thumbnailImageId = id
+      newImages.push({ id, ...decoded.thumbnail })
+    }
+    return this.dependencies.repositories.circles.update(
+      circleId,
+      finalPatch,
+      newImages,
+    )
+  }
   /** 指定イベント内の全サークルを、渡された識別子の順で永続化する。 */
   async reorderCircles(
     eventId: string,
@@ -222,62 +258,44 @@ export class ShoppingController {
     await this.dependencies.repositories.circles.delete(circleId)
   }
 
-  async createItem(
-    circleId: string,
-    input: ItemInput,
-    imageFile?: File,
-  ): Promise<ItemRecord> {
+  async createItem(circleId: string, input: ItemInput): Promise<ItemRecord> {
     const validatedInput = validateItemInput(input)
     await this.requireCircle(circleId)
 
-    // 実デコードに成功するまで永続化を開始しない。
-    const decodedImage = imageFile
-      ? await this.imageService.decode(imageFile)
-      : undefined
-    const imageId = decodedImage
-      ? this.dependencies.uuidGenerator.generate()
-      : validatedInput.imageId
+    // 頒布物の画像は取り込まない。旧データ互換のため imageId は null で作成する。
     const item: ItemRecord = {
+      ...validatedInput,
       id: this.dependencies.uuidGenerator.generate(),
       circleId,
-      ...validatedInput,
-      imageId,
+      imageId: null,
       status: 'unprocessed',
       actualUnitPrice: null,
       purchasedQuantity: null,
     }
-    if (!decodedImage || !imageId) {
-      return this.dependencies.repositories.items.create(item)
-    }
-
-    return this.dependencies.repositories.items.createWithImage(item, {
-      id: imageId,
-      ...decodedImage,
-    })
+    return this.dependencies.repositories.items.create(item)
   }
 
-  async updateItem(
-    itemId: string,
-    patch: ItemPatch,
-    imageFile?: File,
-  ): Promise<ItemRecord> {
-    const validatedPatch = validateItemPatch(patch)
-    if (!imageFile) {
-      return this.dependencies.repositories.items.update(itemId, validatedPatch)
-    }
-
-    // デコード失敗時は更新トランザクションを開始せず、既存画像を維持する。
-    const decodedImage = await this.imageService.decode(imageFile)
-    const imageId = this.dependencies.uuidGenerator.generate()
-    return this.dependencies.repositories.items.updateWithImage(
+  async updateItem(itemId: string, patch: ItemPatch): Promise<ItemRecord> {
+    return this.dependencies.repositories.items.update(
       itemId,
-      { ...validatedPatch, imageId },
-      { id: imageId, ...decodedImage },
+      validateItemPatch(patch),
     )
   }
-
   async deleteItem(itemId: string): Promise<void> {
     await this.dependencies.repositories.items.delete(itemId)
+  }
+
+  private async decodeCircleImages(files: CircleImageFiles): Promise<{
+    image?: ImageInput
+    thumbnail?: ImageInput
+  }> {
+    const image = files.image
+      ? await this.imageService.decode(files.image)
+      : undefined
+    const thumbnail = files.thumbnail
+      ? await this.imageService.decode(files.thumbnail)
+      : undefined
+    return { image, thumbnail }
   }
 
   private async requireEvent(eventId: string): Promise<EventRecord> {

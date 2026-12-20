@@ -39,6 +39,7 @@ const createCircle = (
   manualOrder,
   memo: '',
   referenceUrl: '',
+  thumbnailImageId: null,
   imageId: null,
 })
 

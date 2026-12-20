@@ -621,6 +621,7 @@
 
 .circle-card__header {
   display: flex;
+  flex-wrap: wrap;
   min-width: 0;
   align-items: flex-start;
   justify-content: space-between;
@@ -1078,6 +1079,133 @@
   gap: 0.5rem;
 }
 
+/* サークル名の隣のサムネイルと、拡大画像を開くボタン */
+.circle-identity {
+  position: relative;
+  display: flex;
+  flex: 1 1 12rem;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.circle-identity__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.circle-identity__button,
+.circle-identity__static {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  color: var(--color-text-subtle);
+  background: transparent;
+  font: inherit;
+}
+
+.circle-identity__button {
+  cursor: pointer;
+}
+
+/* ボタン自体は48px四方のまま、サークル名の領域までタップできるようにする。 */
+.circle-identity__button::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.5rem;
+  content: "";
+}
+
+.circle-identity__button:focus-visible {
+  outline: none;
+}
+
+.circle-identity__button:focus-visible::after {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.circle-thumbnail {
+  display: block;
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  object-fit: cover;
+  background: var(--color-surface-muted);
+}
+
+.circle-thumbnail--placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--color-text-subtle);
+}
+
+.thumbnail-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.circle-image-dialog {
+  display: grid;
+  width: min(100%, 40rem);
+  max-height: calc(100dvh - 2rem);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 1rem;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: 0 1rem 2rem rgb(15 23 42 / 25%);
+}
+
+.circle-image-dialog__header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.circle-image-dialog__header h2 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.circle-image-dialog__body {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+  overflow: auto;
+  border-radius: 0.5rem;
+  background: var(--color-surface-muted);
+}
+
+.circle-image-dialog__body p {
+  margin: 0;
+  padding: 1rem;
+}
+
+.circle-image-dialog__image {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 8rem);
+  height: auto;
+  object-fit: contain;
+}
 @media (max-width: 360px) {
   .shopping-list-page__header,
   .shopping-mode-page__header {

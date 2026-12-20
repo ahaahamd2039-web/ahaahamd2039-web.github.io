@@ -39,6 +39,7 @@ const circlesArbitrary = fc
       manualOrder: fields.manualOrder,
       memo: '',
       referenceUrl: '',
+      thumbnailImageId: null,
       imageId: null,
     })),
   )

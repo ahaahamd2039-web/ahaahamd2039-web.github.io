@@ -65,7 +65,10 @@ export type Circle = {
   manualOrder: number
   memo: string
   referenceUrl: string
+  /** 拡大表示用の画像。未登録は null。 */
   imageId: Id | null
+  /** 一覧表示用のサムネイル画像。旧データでは欠落しうるため、読み出し時に null へ正規化する。 */
+  thumbnailImageId: Id | null
 }
 
 export type CircleInput = Pick<
@@ -77,6 +80,7 @@ export type CircleInput = Pick<
   | 'memo'
   | 'referenceUrl'
   | 'imageId'
+  | 'thumbnailImageId'
 >
 export type CirclePatch = Partial<CircleInput>
 
@@ -87,6 +91,7 @@ export type Item = {
   plannedUnitPrice: number
   desiredQuantity: number
   memo: string
+  /** 旧データ互換のために残す。新規の取り込み経路はなく、常に null で作成する。 */
   imageId: Id | null
   status: PurchaseStatus
   actualUnitPrice: number | null
@@ -95,7 +100,7 @@ export type Item = {
 
 export type ItemInput = Pick<
   Item,
-  'name' | 'plannedUnitPrice' | 'desiredQuantity' | 'memo' | 'imageId'
+  'name' | 'plannedUnitPrice' | 'desiredQuantity' | 'memo'
 >
 export type ItemPatch = Partial<ItemInput>
 

@@ -1,6 +1,10 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
-import { runSavingOperation, toUserFacingErrorMessage } from '../../application'
+import {
+  runSavingOperation,
+  toUserFacingErrorMessage,
+  type CircleImageFiles,
+} from '../../application'
 import {
   ValidationError,
   validateCircleInput,
@@ -9,11 +13,16 @@ import {
   type Priority,
 } from '../../domain'
 import { useAppStatus } from '../shell/AppStatus'
+import { sharedCircleImageUrls, type CircleImageUrls } from './CircleIdentity'
 
 export interface CircleFormProps {
   initialCircle?: CircleRecord
   manualOrder: number
-  save(input: CircleInput, imageFile?: File): Promise<CircleRecord>
+  /** 編集時に表示中の、保存済みサムネイルのObject URL。 */
+  initialThumbnailUrl?: string
+  /** プレビュー用Object URLの生成・解放に使う。 */
+  imageUrls?: CircleImageUrls
+  save(input: CircleInput, files: CircleImageFiles): Promise<CircleRecord>
   onSaved(circle: CircleRecord): void
   onCancel(): void
 }
@@ -37,6 +46,7 @@ function initialInput(circle: CircleRecord | undefined, manualOrder: number): Ci
         memo: circle.memo,
         referenceUrl: circle.referenceUrl,
         imageId: circle.imageId,
+        thumbnailImageId: circle.thumbnailImageId ?? null,
       }
     : {
         name: '',
@@ -46,6 +56,7 @@ function initialInput(circle: CircleRecord | undefined, manualOrder: number): Ci
         memo: '',
         referenceUrl: '',
         imageId: null,
+        thumbnailImageId: null,
       }
 }
 
@@ -63,6 +74,8 @@ function fieldErrorsFrom(error: ValidationError): FieldErrors {
 export function CircleForm({
   initialCircle,
   manualOrder,
+  initialThumbnailUrl,
+  imageUrls = sharedCircleImageUrls,
   save,
   onSaved,
   onCancel,
@@ -70,9 +83,30 @@ export function CircleForm({
   const notifier = useAppStatus()
   const [input, setInput] = useState(() => initialInput(initialCircle, manualOrder))
   const [imageFile, setImageFile] = useState<File>()
+  const [thumbnailFile, setThumbnailFile] = useState<File>()
+  const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string>()
+  const [removeThumbnail, setRemoveThumbnail] = useState(false)
+  const thumbnailInputRef = useRef<HTMLInputElement>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<string>()
   const [saving, setSaving] = useState(false)
+
+  // 選択したサムネイルのプレビュー。選択の変更時とアンマウント時にURLを解放する。
+  useEffect(() => {
+    if (!thumbnailFile) {
+      setThumbnailPreviewUrl(undefined)
+      return
+    }
+    const url = imageUrls.create(thumbnailFile)
+    setThumbnailPreviewUrl(url)
+    return () => imageUrls.release(url)
+  }, [imageUrls, thumbnailFile])
+
+  const clearThumbnailSelection = useCallback(() => {
+    setThumbnailFile(undefined)
+    if (thumbnailInputRef.current) thumbnailInputRef.current.value = ''
+    setFormError(undefined)
+  }, [])
 
   const updateField = useCallback(
     <K extends keyof CircleInput>(field: K, value: CircleInput[K]) => {
@@ -93,7 +127,12 @@ export function CircleForm({
       event.preventDefault()
       let validated: CircleInput
       try {
-        validated = validateCircleInput(input)
+        validated = validateCircleInput({
+          ...input,
+          // サムネイルの削除指定は、新しい画像が選ばれていない場合だけ有効にする。
+          thumbnailImageId:
+            removeThumbnail && !thumbnailFile ? null : input.thumbnailImageId,
+        })
       } catch (error) {
         if (error instanceof ValidationError) {
           setFieldErrors(fieldErrorsFrom(error))
@@ -107,7 +146,7 @@ export function CircleForm({
       setSaving(true)
       try {
         await runSavingOperation({
-          execute: () => save(validated, imageFile),
+          execute: () => save(validated, { image: imageFile, thumbnail: thumbnailFile }),
           updateScreen: onSaved,
           notifier,
           processingMessage: 'サークルを保存しています。',
@@ -123,7 +162,7 @@ export function CircleForm({
         setSaving(false)
       }
     },
-    [imageFile, input, notifier, onSaved, save],
+    [imageFile, input, notifier, onSaved, removeThumbnail, save, thumbnailFile],
   )
 
   const title = initialCircle ? 'サークルを編集' : 'サークルを追加'
@@ -178,7 +217,7 @@ export function CircleForm({
           </div>
 
           <div className="form-field">
-            <label htmlFor="circle-image">画像</label>
+            <label htmlFor="circle-image">拡大表示用の画像</label>
             <input
               id="circle-image"
               type="file"
@@ -189,11 +228,57 @@ export function CircleForm({
               }}
             />
             <p className="form-field__hint">
-              JPEG、PNG、WebPに対応しています。
+              JPEG、PNG、WebPに対応しています。買い物リストと買い物モードでタップすると拡大表示されます。
               {initialCircle?.imageId && !imageFile ? ' 現在の画像は新しい画像を選ぶまで維持されます。' : ''}
             </p>
           </div>
 
+          <div className="form-field">
+            <label htmlFor="circle-thumbnail">サムネイル画像</label>
+            <input
+              id="circle-thumbnail"
+              ref={thumbnailInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+              onChange={(event) => {
+                setThumbnailFile(event.target.files?.[0])
+                setRemoveThumbnail(false)
+                setFormError(undefined)
+              }}
+            />
+            <p className="form-field__hint">
+              JPEG、PNG、WebPに対応しています。サークル名の隣に小さく表示されます。
+              {initialThumbnailUrl && !thumbnailFile && !removeThumbnail
+                ? ' 現在のサムネイルは新しい画像を選ぶか削除するまで維持されます。'
+                : ''}
+            </p>
+            {(thumbnailPreviewUrl || (initialThumbnailUrl && !removeThumbnail)) && (
+              <div className="thumbnail-preview">
+                <img
+                  className="circle-thumbnail"
+                  src={thumbnailPreviewUrl ?? initialThumbnailUrl}
+                  alt={thumbnailFile ? '選択したサムネイルのプレビュー' : '現在のサムネイル'}
+                />
+                {thumbnailFile ? (
+                  <button className="button button--secondary" type="button" disabled={saving} onClick={clearThumbnailSelection}>
+                    選択を取り消す
+                  </button>
+                ) : (
+                  <button className="button button--secondary" type="button" disabled={saving} onClick={() => setRemoveThumbnail(true)}>
+                    サムネイルを削除
+                  </button>
+                )}
+              </div>
+            )}
+            {removeThumbnail && !thumbnailFile && (
+              <div className="thumbnail-preview">
+                <p className="form-field__hint">保存するとサムネイルが削除されます。</p>
+                <button className="button button--secondary" type="button" disabled={saving} onClick={() => setRemoveThumbnail(false)}>
+                  削除を取り消す
+                </button>
+              </div>
+            )}
+          </div>
           {formError && <p className="entity-form__error" role="alert">{formError}</p>}
 
           <div className="entity-form__actions">

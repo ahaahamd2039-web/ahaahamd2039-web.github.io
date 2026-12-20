@@ -4,6 +4,7 @@ import { useOutletContext, useParams } from 'react-router-dom'
 import {
   runSavingOperation,
   toUserFacingErrorMessage,
+  type CircleImageFiles,
   type ShoppingListView,
 } from '../../application'
 import type {
@@ -12,6 +13,7 @@ import type {
   CirclePatch,
   CircleRecord,
   Event,
+  Image,
   ItemInput,
   ItemPatch,
   ItemRecord,
@@ -19,31 +21,33 @@ import type {
 import { ConfirmDialog } from '../events/ConfirmDialog'
 import { useAppStatus } from '../shell/AppStatus'
 import { CircleForm } from './CircleForm'
+import {
+  CircleIdentity,
+  CircleImageDialog,
+  sharedCircleImageUrls,
+  useImageUrls,
+  type CircleImageTarget,
+  type CircleImageUrls,
+} from './CircleIdentity'
 import { ItemForm } from './ItemForm'
 
 /** 買い物リスト画面が利用するApplication Controller境界。 */
 export interface ShoppingListController {
   getShoppingList(eventId: string, order: CircleOrder): Promise<ShoppingListView>
+  /** 拡大表示用のサークル画像を読み込む。ダイアログを開いたときだけ呼ばれる。 */
+  getCircleImage(circleId: string): Promise<Image | undefined>
   createCircle(
     eventId: string,
     input: CircleInput,
-    imageFile?: File,
+    files?: CircleImageFiles,
   ): Promise<CircleRecord>
   updateCircle(
     circleId: string,
     patch: CirclePatch,
-    imageFile?: File,
+    files?: CircleImageFiles,
   ): Promise<CircleRecord>
-  createItem(
-    circleId: string,
-    input: ItemInput,
-    imageFile?: File,
-  ): Promise<ItemRecord>
-  updateItem(
-    itemId: string,
-    patch: ItemPatch,
-    imageFile?: File,
-  ): Promise<ItemRecord>
+  createItem(circleId: string, input: ItemInput): Promise<ItemRecord>
+  updateItem(itemId: string, patch: ItemPatch): Promise<ItemRecord>
   deleteCircle(circleId: string): Promise<void>
   deleteItem(itemId: string): Promise<void>
   reorderCircles(
@@ -86,8 +90,10 @@ function formatMoney(value: number): string {
 
 export function ShoppingListPage({
   controller,
+  imageUrls = sharedCircleImageUrls,
 }: {
   controller: ShoppingListController
+  imageUrls?: CircleImageUrls
 }) {
   const { eventId = '' } = useParams()
   const { event } = useOutletContext<{ event: Event }>()
@@ -99,6 +105,11 @@ export function ShoppingListPage({
   const [deleteTarget, setDeleteTarget] = useState<DeletionTarget | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [state, setState] = useState<PageState>({ phase: 'loading' })
+  const [imageTarget, setImageTarget] = useState<CircleImageTarget | null>(null)
+  const thumbnailUrls = useImageUrls(
+    state.phase === 'ready' ? state.view.thumbnails : undefined,
+    imageUrls,
+  )
 
   useEffect(() => {
     let active = true
@@ -264,7 +275,11 @@ export function ShoppingListPage({
               aria-labelledby={`circle-${circleView.circle.id}`}
             >
               <header className="circle-card__header">
-                <div>
+                <CircleIdentity
+                  circle={circleView.circle}
+                  thumbnailUrl={thumbnailUrls[circleView.circle.id]}
+                  onOpenImage={setImageTarget}
+                >
                   <h2 id={`circle-${circleView.circle.id}`}>
                     {circleView.circle.name}
                   </h2>
@@ -273,7 +288,7 @@ export function ShoppingListPage({
                     <span aria-hidden="true"> ・ </span>
                     優先度 {priorityLabels[circleView.circle.priority]}
                   </p>
-                </div>
+                </CircleIdentity>
                 <div className="circle-card__header-actions">
                   <button
                     className="button button--secondary"
@@ -376,7 +391,8 @@ export function ShoppingListPage({
       {editor?.kind === 'circle-create' && (
         <CircleForm
           manualOrder={state.phase === 'ready' ? state.view.circles.length : 0}
-          save={(input, imageFile) => controller.createCircle(eventId, input, imageFile)}
+          imageUrls={imageUrls}
+          save={(input, files) => controller.createCircle(eventId, input, files)}
           onSaved={() => {
             setEditor(null)
             setReloadCount((count) => count + 1)
@@ -389,7 +405,9 @@ export function ShoppingListPage({
         <CircleForm
           initialCircle={editor.circle}
           manualOrder={editor.circle.manualOrder}
-          save={(input, imageFile) => controller.updateCircle(editor.circle.id, input, imageFile)}
+          initialThumbnailUrl={thumbnailUrls[editor.circle.id]}
+          imageUrls={imageUrls}
+          save={(input, files) => controller.updateCircle(editor.circle.id, input, files)}
           onSaved={() => {
             setEditor(null)
             setReloadCount((count) => count + 1)
@@ -400,7 +418,7 @@ export function ShoppingListPage({
 
       {editor?.kind === 'item-create' && (
         <ItemForm
-          save={(input, imageFile) => controller.createItem(editor.circleId, input, imageFile)}
+          save={(input) => controller.createItem(editor.circleId, input)}
           onSaved={() => {
             setEditor(null)
             setReloadCount((count) => count + 1)
@@ -412,12 +430,22 @@ export function ShoppingListPage({
       {editor?.kind === 'item-edit' && (
         <ItemForm
           initialItem={editor.item}
-          save={(input, imageFile) => controller.updateItem(editor.item.id, input, imageFile)}
+          save={(input) => controller.updateItem(editor.item.id, input)}
           onSaved={() => {
             setEditor(null)
             setReloadCount((count) => count + 1)
           }}
           onCancel={() => setEditor(null)}
+        />
+      )}
+
+      {imageTarget && (
+        <CircleImageDialog
+          key={imageTarget.id}
+          circleName={imageTarget.name}
+          loadImage={() => controller.getCircleImage(imageTarget.id)}
+          imageUrls={imageUrls}
+          onClose={() => setImageTarget(null)}
         />
       )}
 

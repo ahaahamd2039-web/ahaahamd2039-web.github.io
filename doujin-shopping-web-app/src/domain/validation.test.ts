@@ -195,9 +195,14 @@ describe('エンティティ入力と更新入力の検証', () => {
       memo: '',
       referenceUrl: 'https://example.com',
       imageId: null,
+      thumbnailImageId: null,
     }
 
     expect(validateCircleInput(input).name).toBe('サークルA')
+    // 旧データ由来でサムネイル参照が欠落していても null として扱う。
+    const legacyInput = { ...input } as Partial<CircleInput>
+    delete legacyInput.thumbnailImageId
+    expect(validateCircleInput(legacyInput as CircleInput).thumbnailImageId).toBeNull()
     expect(validateCirclePatch({ referenceUrl: '' })).toEqual({
       referenceUrl: '',
     })
@@ -212,7 +217,6 @@ describe('エンティティ入力と更新入力の検証', () => {
       plannedUnitPrice: 1000,
       desiredQuantity: 2,
       memo: '',
-      imageId: null,
     }
 
     expect(validateItemInput(input)).toEqual(input)

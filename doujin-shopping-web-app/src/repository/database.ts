@@ -16,7 +16,7 @@ import type {
 } from '../domain'
 
 export const DATABASE_NAME = 'doujin-shopping-db'
-export const DATABASE_VERSION = 2
+export const DATABASE_VERSION = 3
 
 export type MetadataRecord = {
   key: string
@@ -144,6 +144,22 @@ function ensureSchema(
   }
 }
 
+/**
+ * 旧版のサークルに thumbnailImageId: null を補う。既存の値は変更せず、削除もしない。
+ * 読み出し側も欠落を許容するため、この処理が行われない場合でも表示は壊れない。
+ */
+async function backfillCircleThumbnails(
+  transaction: UpgradeTransaction,
+): Promise<void> {
+  let cursor = await transaction.objectStore('circles').openCursor()
+  while (cursor) {
+    if (cursor.value.thumbnailImageId === undefined) {
+      await cursor.update({ ...cursor.value, thumbnailImageId: null })
+    }
+    cursor = await cursor.continue()
+  }
+}
+
 function upgradeDatabase(
   database: ShoppingDatabase,
   oldVersion: number,
@@ -155,6 +171,17 @@ function upgradeDatabase(
   }
   if (oldVersion < 2) {
     ensureSchema(database, transaction)
+  }
+  if (oldVersion < 3) {
+    ensureSchema(database, transaction)
+    // 失敗時は移行全体を取り消し、旧データをそのまま残す。
+    backfillCircleThumbnails(transaction).catch(() => {
+      try {
+        transaction.abort()
+      } catch {
+        // 既に終了している場合は何もしない。
+      }
+    })
   }
 
   void transaction.objectStore('metadata').put({

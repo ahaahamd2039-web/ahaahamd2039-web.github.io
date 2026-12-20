@@ -37,6 +37,7 @@ const circle: CircleRecord = {
   memo: '',
   referenceUrl: '',
   imageId: null,
+  thumbnailImageId: null,
 }
 
 const unprocessedItem: ItemRecord = {
@@ -79,6 +80,7 @@ const view: PurchaseView = {
     skipped: 0,
   },
   actualTotal: 1_200,
+  thumbnails: {},
 }
 
 function createSummary(filter: PurchaseFilter): PurchaseView {
@@ -125,6 +127,7 @@ describe('ShoppingModePage', () => {
       createSummary(filter),
     )
     const controller: ShoppingModeController = {
+      getCircleImage: vi.fn(),
       getSummary,
       changeStatus: vi.fn(),
     }
@@ -182,6 +185,7 @@ describe('ShoppingModePage', () => {
       ): Promise<ItemRecord> => ({ ...unprocessedItem, ...command }),
     )
     const controller: ShoppingModeController = {
+      getCircleImage: vi.fn(),
       getSummary: vi.fn().mockResolvedValue(view),
       changeStatus,
     }
@@ -233,6 +237,7 @@ describe('ShoppingModePage', () => {
     const user = userEvent.setup()
     const changeStatus = vi.fn()
     const controller: ShoppingModeController = {
+      getCircleImage: vi.fn(),
       getSummary: vi.fn().mockResolvedValue(view),
       changeStatus,
     }
@@ -277,6 +282,7 @@ describe('ShoppingModePage', () => {
       }),
     )
     const controller: ShoppingModeController = {
+      getCircleImage: vi.fn(),
       getSummary: vi.fn().mockResolvedValue(view),
       changeStatus,
     }
@@ -326,6 +332,7 @@ describe('ShoppingModePage', () => {
     const saving = createDeferred<ItemRecord>()
     const changeStatus = vi.fn().mockReturnValue(saving.promise)
     const controller: ShoppingModeController = {
+      getCircleImage: vi.fn(),
       getSummary: vi.fn().mockResolvedValue(view),
       changeStatus,
     }
@@ -368,6 +375,7 @@ describe('ShoppingModePage', () => {
       .fn()
       .mockRejectedValue(new StorageTransactionError())
     const controller: ShoppingModeController = {
+      getCircleImage: vi.fn(),
       getSummary: vi.fn().mockResolvedValue(view),
       changeStatus,
     }

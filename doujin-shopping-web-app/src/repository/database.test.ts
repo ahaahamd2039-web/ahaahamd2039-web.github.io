@@ -47,6 +47,27 @@ async function createVersionOneDatabase(
   })
 }
 
+/** サムネイル導入前（版2）のサークルレコードを持つDBを作る。 */
+async function createVersionTwoDatabase(
+  name: string,
+  circles: Array<Record<string, unknown>>,
+): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open(name, 2)
+    request.onupgradeneeded = () => {
+      const store = request.result.createObjectStore('circles', { keyPath: 'id' })
+      store.createIndex('eventId', 'eventId')
+      store.createIndex('eventId-manualOrder', ['eventId', 'manualOrder'])
+      for (const circle of circles) store.add(circle)
+    }
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      request.result.close()
+      resolve()
+    }
+  })
+}
+
 function indexNames(
   database: ShoppingDatabase,
   storeName: DatabaseStoreName,
@@ -128,6 +149,34 @@ describe('DatabaseManager', () => {
     ).resolves.toEqual({
       key: `migration:${DATABASE_VERSION}`,
       value: 'completed',
+    })
+  })
+
+  it('版2のサークルを削除せず、thumbnailImageIdをnullとして前方移行する', async () => {
+    const manager = createManager()
+    const legacyCircle = {
+      id: 'circle-legacy',
+      eventId: 'event-1',
+      name: '旧サークル',
+      spaceNumber: 'A-01',
+      priority: 'normal',
+      manualOrder: 0,
+      memo: '移行前',
+      referenceUrl: '',
+      imageId: 'image-legacy',
+    }
+    await createVersionTwoDatabase(manager.name, [legacyCircle])
+
+    const database = await manager.open()
+
+    expect(database.version).toBe(DATABASE_VERSION)
+    await expect(database.get('circles', legacyCircle.id)).resolves.toEqual({
+      ...legacyCircle,
+      thumbnailImageId: null,
+    })
+    await expect(database.get('metadata', 'schemaVersion')).resolves.toEqual({
+      key: 'schemaVersion',
+      value: DATABASE_VERSION,
     })
   })
 

@@ -24,6 +24,7 @@ const circleInputArbitrary: fc.Arbitrary<CircleInput> = fc.record({
   memo: fc.string({ maxLength: 100 }),
   referenceUrl: fc.constantFrom('', 'https://example.com/circle'),
   imageId: fc.constant(null),
+  thumbnailImageId: fc.constant(null),
 })
 
 const itemInputArbitrary: fc.Arbitrary<ItemInput> = fc.record({
@@ -31,7 +32,6 @@ const itemInputArbitrary: fc.Arbitrary<ItemInput> = fc.record({
   plannedUnitPrice: fc.integer({ min: 0, max: 1_000_000 }),
   desiredQuantity: fc.integer({ min: 1, max: 1_000 }),
   memo: fc.string({ maxLength: 100 }),
-  imageId: fc.constant(null),
 })
 
 const associationCaseArbitrary = fc.record({

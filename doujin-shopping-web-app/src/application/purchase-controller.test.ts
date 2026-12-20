@@ -50,6 +50,7 @@ function circle(id: string, eventId: string): Circle {
     manualOrder: 0,
     memo: '',
     referenceUrl: '',
+    thumbnailImageId: null,
     imageId: null,
   }
 }
@@ -148,6 +149,51 @@ describe('PurchaseControllerの買い物モード集計', () => {
   })
 })
 
+describe('PurchaseControllerのサークル画像', () => {
+  const png = (id: string) => ({
+    id,
+    data: new Blob([id], { type: 'image/png' }),
+    mimeType: 'image/png' as const,
+    width: 10,
+    height: 10,
+  })
+
+  it('表示対象の頒布物を持つサークルのサムネイルだけを返し、拡大画像は別途取得する', async () => {
+    const targetEvent = event('event-1')
+    await repositories.events.create(targetEvent)
+    await repositories.images.create(png('thumb-shown'))
+    await repositories.images.create(png('thumb-hidden'))
+    await repositories.images.create(png('large-shown'))
+    await repositories.circles.create({
+      ...circle('shown', targetEvent.id),
+      imageId: 'large-shown',
+      thumbnailImageId: 'thumb-shown',
+    })
+    await repositories.circles.create({
+      ...circle('hidden', targetEvent.id),
+      thumbnailImageId: 'thumb-hidden',
+    })
+    // 参照先のないサムネイルは未登録として扱う。
+    await repositories.circles.create({
+      ...circle('dangling', targetEvent.id),
+      thumbnailImageId: 'missing-thumb',
+    })
+    await repositories.items.create(item('item-shown', 'shown'))
+    await repositories.items.create(item('item-dangling', 'dangling'))
+    await repositories.items.create(
+      item('item-hidden', 'hidden', { status: 'skipped' }),
+    )
+    const controller = new PurchaseController(createTestDependencies(repositories))
+
+    const summary = await controller.getSummary(targetEvent.id, 'unprocessed')
+
+    expect(Object.keys(summary.thumbnails)).toEqual(['shown'])
+    await expect(controller.getCircleImage('shown').then((value) => value?.id)).resolves.toBe('large-shown')
+    await expect(controller.getCircleImage('hidden')).resolves.toBeUndefined()
+    await expect(controller.getCircleImage('missing')).rejects.toBeInstanceOf(NotFoundError)
+  })
+})
+
 describe('PurchaseControllerの購入状態更新', () => {
   it('購入済み実績を保存し、購入済み以外への再変更で実績値を消去する', async () => {
     const targetEvent = event('event-1')
@@ -186,7 +232,8 @@ describe('PurchaseControllerの購入状態更新', () => {
     let updateCount = 0
     const repositoryBoundary: PurchaseRepositories = {
       events: { get: async () => event('event-1') },
-      circles: { listByEvent: async () => [] },
+      circles: { get: async () => undefined, listByEvent: async () => [] },
+      images: { get: async () => undefined },
       items: {
         listByEvent: async () => [],
         updatePurchaseStatus: async (

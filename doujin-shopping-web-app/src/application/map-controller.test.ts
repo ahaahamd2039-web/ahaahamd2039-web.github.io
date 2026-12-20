@@ -169,6 +169,7 @@ describe('MapController', () => {
       manualOrder: 0,
       memo: '',
       referenceUrl: '',
+      thumbnailImageId: null,
       imageId: null,
     }
     const marker: Marker = {
@@ -202,6 +203,7 @@ describe('MapController', () => {
       manualOrder: 0,
       memo: '',
       referenceUrl: '',
+      thumbnailImageId: null,
       imageId: null,
     }
     await repositories.circles.create(circle)
@@ -255,6 +257,7 @@ describe('MapController', () => {
       manualOrder: 0,
       memo: '',
       referenceUrl: '',
+      thumbnailImageId: null,
       imageId: null,
     }
     await repositories.circles.create(circle)
@@ -291,6 +294,7 @@ describe('MapController', () => {
       manualOrder: 0,
       memo: '',
       referenceUrl: '',
+      thumbnailImageId: null,
       imageId: null,
     }
     const unplacedCircle: Circle = {

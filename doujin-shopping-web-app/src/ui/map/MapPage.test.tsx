@@ -57,6 +57,7 @@ const placedCircle: Circle = {
   memo: '',
   referenceUrl: '',
   imageId: null,
+  thumbnailImageId: null,
 }
 const unplacedCircle: Circle = {
   ...placedCircle,

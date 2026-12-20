@@ -12,6 +12,7 @@ import {
   type CircleInput,
   type Event,
   type Image,
+  type Item,
   type ItemInput,
 } from '../domain'
 import { DatabaseManager, createRepositories, type Repositories } from '../repository'
@@ -46,6 +47,7 @@ function circleInput(
     memo: '',
     referenceUrl: '',
     imageId: null,
+    thumbnailImageId: null,
     ...overrides,
   }
 }
@@ -56,10 +58,33 @@ function itemInput(overrides: Partial<ItemInput> = {}): ItemInput {
     plannedUnitPrice: 500,
     desiredQuantity: 1,
     memo: '',
-    imageId: null,
     ...overrides,
   }
 }
+
+function legacyItem(id: string, circleId: string, imageId: string): Item {
+  return {
+    id,
+    circleId,
+    name: 'レガシー頒布物',
+    plannedUnitPrice: 100,
+    desiredQuantity: 1,
+    memo: '',
+    imageId,
+    status: 'unprocessed',
+    actualUnitPrice: null,
+    purchasedQuantity: null,
+  }
+}
+
+const decodedImage = (label: string) => ({
+  data: new Blob([label], { type: 'image/webp' }),
+  mimeType: 'image/webp' as const,
+  width: 64,
+  height: 48,
+})
+
+const fakeFile = (label: string) => new Blob([label], { type: 'image/webp' }) as File
 
 function image(id: string): Image {
   return {
@@ -190,7 +215,7 @@ describe('ShoppingControllerの作成と編集', () => {
     const updated = await updateController.updateCircle(
       circle.id,
       { memo: '画像更新済み' },
-      new Blob(['file'], { type: 'image/webp' }) as File,
+      { image: new Blob(['file'], { type: 'image/webp' }) as File },
     )
 
     expect(updated).toMatchObject({ imageId: 'new-image', memo: '画像更新済み' })
@@ -201,24 +226,6 @@ describe('ShoppingControllerの作成と編集', () => {
       height: 240,
     })
     await expect(repositories.images.get('old-image')).resolves.toBeUndefined()
-
-    const itemController = new ShoppingController(
-      createTestDependencies(repositories, {
-        uuids: ['item-image', 'item-with-image'],
-      }),
-      successfulImageService,
-    )
-    const itemWithImage = await itemController.createItem(
-      circle.id,
-      itemInput({ name: '画像付き頒布物' }),
-      new Blob(['item-file'], { type: 'image/webp' }) as File,
-    )
-    expect(itemWithImage).toMatchObject({
-      id: 'item-with-image',
-      imageId: 'item-image',
-      name: '画像付き頒布物',
-    })
-    await expect(repositories.images.get('item-image')).resolves.toBeDefined()
 
     const failedImageService: ImageService = {
       decode: async () => {
@@ -233,7 +240,7 @@ describe('ShoppingControllerの作成と編集', () => {
       failedController.updateCircle(
         circle.id,
         { memo: '保存してはいけない' },
-        new Blob(['broken'], { type: 'image/png' }) as File,
+        { image: new Blob(['broken'], { type: 'image/png' }) as File },
       ),
     ).rejects.toBeInstanceOf(ImageDecodeError)
 
@@ -360,6 +367,7 @@ describe('ShoppingControllerの連鎖削除', () => {
     await repositories.events.create(targetEvent)
     for (const imageId of [
       'circle-image',
+      'circle-thumbnail',
       'item-image',
       'kept-item-image',
       'map-image',
@@ -368,20 +376,19 @@ describe('ShoppingControllerの連鎖削除', () => {
     }
     const controller = new ShoppingController(
       createTestDependencies(repositories, {
-        uuids: ['circle-1', 'item-delete', 'item-cascade'],
+        uuids: ['circle-1'],
       }),
     )
     const circle = await controller.createCircle(
       targetEvent.id,
-      circleInput({ imageId: 'circle-image' }),
+      circleInput({ imageId: 'circle-image', thumbnailImageId: 'circle-thumbnail' }),
     )
-    const deletedItem = await controller.createItem(
-      circle.id,
-      itemInput({ imageId: 'item-image' }),
+    // 頒布物の画像取り込みは廃止したため、旧データ相当のレコードを直接作成する。
+    const deletedItem = await repositories.items.create(
+      legacyItem('item-delete', circle.id, 'item-image'),
     )
-    const cascadedItem = await controller.createItem(
-      circle.id,
-      itemInput({ imageId: 'kept-item-image' }),
+    const cascadedItem = await repositories.items.create(
+      legacyItem('item-cascade', circle.id, 'kept-item-image'),
     )
     await repositories.maps.create({
       id: 'map-1',
@@ -410,9 +417,156 @@ describe('ShoppingControllerの連鎖削除', () => {
     await expect(repositories.circles.get(circle.id)).resolves.toBeUndefined()
     await expect(repositories.items.get(cascadedItem.id)).resolves.toBeUndefined()
     await expect(repositories.images.get('circle-image')).resolves.toBeUndefined()
+    await expect(repositories.images.get('circle-thumbnail')).resolves.toBeUndefined()
     await expect(repositories.images.get('kept-item-image')).resolves.toBeUndefined()
     await expect(repositories.markers.get('marker-1')).resolves.toBeUndefined()
     await expect(repositories.maps.get('map-1')).resolves.toBeDefined()
     await expect(repositories.images.get('map-image')).resolves.toBeDefined()
+  })
+})
+
+describe('ShoppingControllerのサークル画像とサムネイル', () => {
+  const imageService: ImageService = {
+    decode: async (file) => decodedImage(await file.text()),
+  }
+
+  it('サムネイルと拡大画像を実デコード後に同時保存し、一覧と拡大取得へ反映する', async () => {
+    await repositories.events.create(event('event-1'))
+    const controller = new ShoppingController(
+      createTestDependencies(repositories, {
+        uuids: ['image-id', 'thumb-id', 'circle-1'],
+      }),
+      imageService,
+    )
+
+    const circle = await controller.createCircle('event-1', circleInput(), {
+      image: fakeFile('large'),
+      thumbnail: fakeFile('small'),
+    })
+
+    expect(circle).toMatchObject({
+      id: 'circle-1',
+      imageId: 'image-id',
+      thumbnailImageId: 'thumb-id',
+    })
+    const list = await controller.getShoppingList('event-1', 'priority')
+    expect(Object.keys(list.thumbnails)).toEqual(['circle-1'])
+    await expect(list.thumbnails['circle-1'].data.text()).resolves.toBe('small')
+    const large = await controller.getCircleImage('circle-1')
+    await expect(large?.data.text()).resolves.toBe('large')
+    await expect(controller.getCircleImage('missing')).rejects.toBeInstanceOf(NotFoundError)
+  })
+
+  it('サムネイルを差し替えると旧サムネイルだけを削除し、拡大画像を維持する', async () => {
+    await repositories.events.create(event('event-1'))
+    const first = new ShoppingController(
+      createTestDependencies(repositories, { uuids: ['image-id', 'thumb-1', 'circle-1'] }),
+      imageService,
+    )
+    await first.createCircle('event-1', circleInput(), {
+      image: fakeFile('large'),
+      thumbnail: fakeFile('small-1'),
+    })
+    const second = new ShoppingController(
+      createTestDependencies(repositories, { uuids: ['thumb-2'] }),
+      imageService,
+    )
+
+    const updated = await second.updateCircle(
+      'circle-1',
+      { memo: '差し替え' },
+      { thumbnail: fakeFile('small-2') },
+    )
+
+    expect(updated).toMatchObject({ imageId: 'image-id', thumbnailImageId: 'thumb-2' })
+    await expect(repositories.images.get('thumb-1')).resolves.toBeUndefined()
+    await expect(repositories.images.get('thumb-2')).resolves.toBeDefined()
+    await expect(repositories.images.get('image-id')).resolves.toBeDefined()
+  })
+
+  it('thumbnailImageIdをnullで更新するとサムネイルを削除し、拡大画像は残す', async () => {
+    await repositories.events.create(event('event-1'))
+    const controller = new ShoppingController(
+      createTestDependencies(repositories, { uuids: ['image-id', 'thumb-1', 'circle-1'] }),
+      imageService,
+    )
+    await controller.createCircle('event-1', circleInput(), {
+      image: fakeFile('large'),
+      thumbnail: fakeFile('small'),
+    })
+
+    const updated = await controller.updateCircle('circle-1', { thumbnailImageId: null })
+
+    expect(updated.thumbnailImageId).toBeNull()
+    await expect(repositories.images.get('thumb-1')).resolves.toBeUndefined()
+    await expect(repositories.images.get('image-id')).resolves.toBeDefined()
+    const list = await controller.getShoppingList('event-1', 'priority')
+    expect(list.thumbnails).toEqual({})
+  })
+
+  it('サムネイルのデコード失敗時は何も保存せず、既存のサークルと画像を維持する', async () => {
+    await repositories.events.create(event('event-1'))
+    const controller = new ShoppingController(
+      createTestDependencies(repositories, { uuids: ['image-id', 'thumb-1', 'circle-1'] }),
+      imageService,
+    )
+    const created = await controller.createCircle('event-1', circleInput(), {
+      image: fakeFile('large'),
+      thumbnail: fakeFile('small'),
+    })
+    const failing = new ShoppingController(
+      createTestDependencies(repositories, { uuids: ['unused-1', 'unused-2'] }),
+      {
+        decode: async (file) => {
+          if ((await file.text()) === 'broken') throw new ImageDecodeError()
+          return decodedImage('ok')
+        },
+      },
+    )
+
+    await expect(
+      failing.updateCircle(
+        'circle-1',
+        { memo: '保存してはいけない' },
+        { image: fakeFile('fine'), thumbnail: fakeFile('broken') },
+      ),
+    ).rejects.toBeInstanceOf(ImageDecodeError)
+
+    await expect(repositories.circles.get('circle-1')).resolves.toEqual(created)
+    expect((await repositories.images.list()).map(({ id }) => id).sort()).toEqual([
+      'image-id',
+      'thumb-1',
+    ])
+  })
+
+  it('画像を持たないサークルでは拡大画像もサムネイルもundefinedを返す', async () => {
+    await repositories.events.create(event('event-1'))
+    const controller = new ShoppingController(
+      createTestDependencies(repositories, { uuids: ['circle-1'] }),
+      imageService,
+    )
+    await controller.createCircle('event-1', circleInput())
+
+    await expect(controller.getCircleImage('circle-1')).resolves.toBeUndefined()
+    await expect(
+      controller.getShoppingList('event-1', 'priority'),
+    ).resolves.toMatchObject({ thumbnails: {} })
+  })
+
+  it('頒布物は画像なしで作成され、更新しても旧データの画像参照を維持する', async () => {
+    await repositories.events.create(event('event-1'))
+    await repositories.images.create(image('legacy-image'))
+    const controller = new ShoppingController(
+      createTestDependencies(repositories, { uuids: ['circle-1', 'item-1'] }),
+      imageService,
+    )
+    await controller.createCircle('event-1', circleInput())
+    const created = await controller.createItem('circle-1', itemInput())
+    expect(created.imageId).toBeNull()
+    await repositories.items.create(legacyItem('legacy-item', 'circle-1', 'legacy-image'))
+
+    const updated = await controller.updateItem('legacy-item', { memo: '更新' })
+
+    expect(updated).toMatchObject({ imageId: 'legacy-image', memo: '更新' })
   })
 })

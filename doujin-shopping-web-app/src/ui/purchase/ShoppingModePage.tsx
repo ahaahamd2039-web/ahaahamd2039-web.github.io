@@ -11,15 +11,26 @@ import {
 import {
   PURCHASE_STATUSES,
   type Event,
+  type Image,
   type ItemRecord,
   type PurchaseStatus,
   type PurchaseStatusCommand,
 } from '../../domain'
 import { useAppStatus } from '../shell/AppStatus'
+import {
+  CircleIdentity,
+  CircleImageDialog,
+  sharedCircleImageUrls,
+  useImageUrls,
+  type CircleImageTarget,
+  type CircleImageUrls,
+} from '../shopping/CircleIdentity'
 
 /** 買い物モード画面が利用するApplication Controller境界。 */
 export interface ShoppingModeController {
   getSummary(eventId: string, filter: PurchaseFilter): Promise<PurchaseView>
+  /** 拡大表示用のサークル画像を読み込む。ダイアログを開いたときだけ呼ばれる。 */
+  getCircleImage(circleId: string): Promise<Image | undefined>
   changeStatus(
     itemId: string,
     command: PurchaseStatusCommand,
@@ -337,8 +348,10 @@ function PurchaseItemCard({
 
 export function ShoppingModePage({
   controller,
+  imageUrls = sharedCircleImageUrls,
 }: {
   controller: ShoppingModeController
+  imageUrls?: CircleImageUrls
 }) {
   const { eventId = '' } = useParams()
   const { event } = useOutletContext<{ event: Event }>()
@@ -349,6 +362,11 @@ export function ShoppingModePage({
   const [purchaseDialogEntry, setPurchaseDialogEntry] =
     useState<PurchaseItemView | null>(null)
   const [state, setState] = useState<PageState>({ phase: 'loading' })
+  const [imageTarget, setImageTarget] = useState<CircleImageTarget | null>(null)
+  const thumbnailUrls = useImageUrls(
+    state.phase === 'ready' ? state.view.thumbnails : undefined,
+    imageUrls,
+  )
 
   useEffect(() => {
     let active = true
@@ -506,10 +524,14 @@ export function ShoppingModePage({
           aria-labelledby={`purchase-circle-${circleId}`}
         >
           <header className="purchase-circle__header">
-            <div>
+            <CircleIdentity
+              circle={entry.circle}
+              thumbnailUrl={thumbnailUrls[circleId]}
+              onOpenImage={setImageTarget}
+            >
               <h2 id={`purchase-circle-${circleId}`}>{entry.circle.name}</h2>
               <p>スペース {entry.circle.spaceNumber || '未設定'}</p>
-            </div>
+            </CircleIdentity>
           </header>
           <div className="purchase-circle__items">
             {items.map((itemEntry) => (
@@ -523,6 +545,16 @@ export function ShoppingModePage({
           </div>
         </section>
       ))}
+
+      {imageTarget && (
+        <CircleImageDialog
+          key={imageTarget.id}
+          circleName={imageTarget.name}
+          loadImage={() => controller.getCircleImage(imageTarget.id)}
+          imageUrls={imageUrls}
+          onClose={() => setImageTarget(null)}
+        />
+      )}
 
       {purchaseDialogEntry && (
         <PurchaseResultDialog
