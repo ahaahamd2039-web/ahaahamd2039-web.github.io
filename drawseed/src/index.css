@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── ダークモード（デフォルト） ─── */
+:root,
+.theme-dark {
+  --color-bg: #1b1a21;
+  --color-surface: #26242e;
+  --color-sidebar: #161419;
+  --color-border: #38343f;
+  --color-primary: #ece9f2;
+  --color-muted: #9a94a6;
+  --color-accent: #7c5cff;
+  --color-accent-hover: #8f72ff;
+}
+
+/* ─── ライトモード ─── */
+.theme-light {
+  --color-bg: #f6f4fb;
+  --color-surface: #ffffff;
+  --color-sidebar: #eeeaf6;
+  --color-border: #ddd7e8;
+  --color-primary: #272330;
+  --color-muted: #6c6578;
+  --color-accent: #7c5cff;
+  --color-accent-hover: #8f72ff;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif;
+}
+
+/* スクロールバー */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-muted); }

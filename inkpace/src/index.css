@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── ダークモード（デフォルト） ─── */
+:root,
+.theme-dark {
+  --color-bg: #202228;
+  --color-surface: #292b33;
+  --color-sidebar: #191a1f;
+  --color-border: #363942;
+  --color-primary: #e8eaf0;
+  --color-muted: #9398a6;
+  /* 暗い背景で沈まないよう、ダークは明るめの青にする
+     （ボタンの白文字も保てる中間の明るさ） */
+  --color-accent: #4a7df0;
+  --color-accent-hover: #5c8cf5;
+  --color-done: #2fae6a;
+  --color-doing: #f0a030;
+}
+
+/* ─── ライトモード ─── */
+.theme-light {
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-sidebar: #eceef1;
+  --color-border: #d9dce2;
+  --color-primary: #23262e;
+  --color-muted: #6b7180;
+  --color-accent: #2a5adf;
+  --color-accent-hover: #3a6aef;
+  --color-done: #2fae6a;
+  --color-doing: #e0901a;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  background: var(--color-bg);
+  color: var(--color-primary);
+}
+
+/* スクロールバー */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-muted); }

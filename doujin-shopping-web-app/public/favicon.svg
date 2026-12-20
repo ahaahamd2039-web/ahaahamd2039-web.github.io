@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">同人お買い物ノート</title>
+  <rect width="64" height="64" rx="14" fill="#6d28d9"/>
+  <path d="M17 13h24a6 6 0 0 1 6 6v32H23a6 6 0 0 1-6-6V13Z" fill="#fff"/>
+  <path d="M23 13v38M27 26l4 4 8-10M27 39h12" fill="none" stroke="#6d28d9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#f0e8ff"/>
+      <stop offset="100%" style="stop-color:#d8eaff"/>
+    </linearGradient>
+    <linearGradient id="boxGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a3aaf"/>
+      <stop offset="100%" style="stop-color:#0d2070"/>
+    </linearGradient>
+    <linearGradient id="lidGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#2a50d0"/>
+      <stop offset="100%" style="stop-color:#1a3aaf"/>
+    </linearGradient>
+    <linearGradient id="paletteGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#d4935a"/>
+      <stop offset="100%" style="stop-color:#b87040"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="52" ry="52" fill="url(#bgGrad)"/>
+  <rect x="30" y="148" width="196" height="82" rx="10" fill="url(#boxGrad)"/>
+  <rect x="30" y="148" width="196" height="22" rx="10" fill="white" opacity="0.07"/>
+  <rect x="30" y="148" width="196" height="82" rx="10" fill="none" stroke="#2a50d0" stroke-width="1.5"/>
+  <rect x="20" y="128" width="216" height="30" rx="8" fill="url(#lidGrad)"/>
+  <rect x="20" y="128" width="216" height="13" rx="8" fill="white" opacity="0.1"/>
+  <rect x="20" y="128" width="216" height="30" rx="8" fill="none" stroke="#3a60e0" stroke-width="1"/>
+  <rect x="118" y="128" width="20" height="102" rx="5" fill="#f0c020"/>
+  <rect x="20" y="137" width="216" height="10" rx="4" fill="#f0c020"/>
+  <circle cx="128" cy="128" r="14" fill="#f8d840"/>
+  <circle cx="123" cy="123" r="6" fill="white" opacity="0.35"/>
+  <ellipse cx="170" cy="78" rx="52" ry="42" fill="url(#paletteGrad)" transform="rotate(-12,170,78)"/>
+  <ellipse cx="158" cy="64" rx="28" ry="16" fill="white" opacity="0.15" transform="rotate(-12,158,64)"/>
+  <ellipse cx="170" cy="78" rx="52" ry="42" fill="none" stroke="#8a5020" stroke-width="2.5" transform="rotate(-12,170,78)"/>
+  <ellipse cx="156" cy="94" rx="13" ry="10" fill="#c07840" transform="rotate(-12,156,94)"/>
+  <ellipse cx="156" cy="94" rx="13" ry="10" fill="none" stroke="#8a5020" stroke-width="1.5" transform="rotate(-12,156,94)"/>
+  <circle cx="152" cy="60" r="10" fill="#e83030"/><circle cx="152" cy="60" r="4" fill="white" opacity="0.35"/>
+  <circle cx="170" cy="52" r="10" fill="#f07010"/><circle cx="170" cy="52" r="4" fill="white" opacity="0.35"/>
+  <circle cx="188" cy="60" r="10" fill="#20b030"/><circle cx="188" cy="60" r="4" fill="white" opacity="0.35"/>
+  <circle cx="194" cy="78" r="9" fill="#2060e0"/><circle cx="194" cy="78" r="3.5" fill="white" opacity="0.35"/>
+  <circle cx="184" cy="94" r="9" fill="#b020c0"/><circle cx="184" cy="94" r="3.5" fill="white" opacity="0.35"/>
+  <rect x="104" y="76" width="9" height="46" rx="4" fill="#6b4020" transform="rotate(32,120,100)"/>
+  <rect x="104" y="76" width="9" height="14" rx="3" fill="#c07840" transform="rotate(32,120,100)"/>
+  <ellipse cx="132" cy="114" rx="5" ry="8" fill="#e83030" transform="rotate(32,132,114)"/>
+  <g transform="translate(62,68)">
+    <polygon points="0,-22 5,-8 20,-8 9,3 13,19 0,11 -13,19 -9,3 -20,-8 -5,-8" fill="#f0c020" stroke="#d0a000" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(198,162)">
+    <polygon points="0,-13 3,-5 12,-5 5,1 7,11 0,6 -7,11 -5,1 -12,-5 -3,-5" fill="#f8d840" stroke="#d0a000" stroke-width="1"/>
+  </g>
+  <g transform="translate(50,152)">
+    <line x1="0" y1="-12" x2="0" y2="12" stroke="#1a3aaf" stroke-width="3" stroke-linecap="round"/>
+    <line x1="-12" y1="0" x2="12" y2="0" stroke="#1a3aaf" stroke-width="3" stroke-linecap="round"/>
+    <line x1="-8" y1="-8" x2="8" y2="8" stroke="#1a3aaf" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+    <line x1="8" y1="-8" x2="-8" y2="8" stroke="#1a3aaf" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+  </g>
+  <g transform="translate(218,48)">
+    <line x1="0" y1="-8" x2="0" y2="8" stroke="#9070e0" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="-8" y1="0" x2="8" y2="0" stroke="#9070e0" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(38,110)">
+    <line x1="0" y1="-7" x2="0" y2="7" stroke="#9070e0" stroke-width="2" stroke-linecap="round"/>
+    <line x1="-7" y1="0" x2="7" y2="0" stroke="#9070e0" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

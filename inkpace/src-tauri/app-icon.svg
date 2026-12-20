@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+  <!-- 背景(角丸) -->
+  <rect x="0" y="0" width="1024" height="1024" rx="232" fill="#2a5adf"/>
+  <rect x="0" y="0" width="1024" height="1024" rx="232" fill="url(#g)"/>
+  <!-- 用紙 -->
+  <rect x="240" y="208" width="448" height="592" rx="72" fill="#ffffff"/>
+  <!-- 進捗行(3状態) -->
+  <circle cx="336" cy="352" r="36" fill="#2fae6a"/>
+  <rect x="408" y="320" width="208" height="48" rx="24" fill="#dfe6f5"/>
+  <circle cx="336" cy="488" r="36" fill="#2fae6a"/>
+  <rect x="408" y="456" width="208" height="48" rx="24" fill="#dfe6f5"/>
+  <circle cx="336" cy="624" r="36" fill="#f0a030"/>
+  <rect x="408" y="592" width="152" height="48" rx="24" fill="#dfe6f5"/>
+  <!-- ペン -->
+  <g transform="translate(672,592) rotate(45)">
+    <rect x="-48" y="0" width="96" height="288" rx="32" fill="#f0a030"/>
+    <rect x="-48" y="0" width="96" height="64" fill="#e07a1a"/>
+    <path d="M-48 288 L48 288 L0 376 Z" fill="#2a2d34"/>
+  </g>
+</svg>

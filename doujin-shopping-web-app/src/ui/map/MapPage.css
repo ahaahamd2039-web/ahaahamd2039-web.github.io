@@ -1,0 +1,120 @@
+.map-page {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+}
+
+.map-page__header h1,
+.map-page__header p,
+.map-register h2,
+.map-register p,
+.map-page__placement p,
+.marker-details h2,
+.marker-details p {
+  margin: 0;
+}
+
+.map-page__header p {
+  color: var(--color-text-subtle);
+  font-size: 0.875rem;
+}
+
+.map-register,
+.map-page__controls,
+.map-page__placement,
+.marker-details {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+}
+
+.map-register .button {
+  justify-self: start;
+}
+
+.map-register input[type='file'],
+.map-page select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.map-page__controls {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+.map-page__placement p {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.marker-details {
+  position: fixed;
+  z-index: 30;
+  right: max(0.5rem, env(safe-area-inset-right));
+  bottom: calc(var(--bottom-navigation-height) + 0.5rem + env(safe-area-inset-bottom));
+  left: max(0.5rem, env(safe-area-inset-left));
+  width: min(calc(100% - 1rem), 39rem);
+  max-height: min(50dvh, 24rem);
+  margin-inline: auto;
+  overflow-y: auto;
+  box-shadow: 0 -0.5rem 1.5rem rgb(15 23 42 / 18%);
+}
+
+.marker-details__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.marker-details__header > div {
+  min-width: 0;
+}
+
+.marker-details__header > div > p {
+  color: var(--color-text-subtle);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.marker-details ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.marker-details li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--color-divider);
+}
+
+.marker-details li strong {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 360px) {
+  .map-page__controls {
+    grid-template-columns: 1fr;
+  }
+}

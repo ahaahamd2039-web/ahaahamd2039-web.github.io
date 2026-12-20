@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/pace.ts","./src/types.ts","./src/components/sidebar.tsx","./src/components/ui.tsx","./src/pages/calendarpage.tsx","./src/pages/projectdetailpage.tsx","./src/pages/projectspage.tsx","./src/pages/settingspage.tsx","./src/store/appcontext.tsx"],"version":"5.9.3"}

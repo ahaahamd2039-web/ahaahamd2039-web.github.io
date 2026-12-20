@@ -1,0 +1,216 @@
+/*
+ * テーマ用のカラートークン。
+ * - 既定（data-theme なし）はOS設定（prefers-color-scheme）に従う。
+ * - <html data-theme="light|dark"> が指定された場合はOS設定より優先する。
+ * ダーク用トークンは「OSがダークかつ data-theme="light" でない場合」と
+ * 「data-theme="dark"」の2か所に同じ内容を定義する（CSSのみで両立させるため）。
+ * 主要な文字と背景の組み合わせは WCAG AA（本文4.5:1以上）を満たす値にしている。
+ */
+:root {
+  color-scheme: light dark;
+
+  --color-primary: #6d28d9;
+  --color-primary-dark: #4c1d95;
+  --color-on-primary: #ffffff;
+  --color-background: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f8fafc;
+  --color-border: #cbd5e1;
+  --color-border-strong: #94a3b8;
+  --color-divider: #e2e8f0;
+  --color-text: #172033;
+  --color-text-muted: #475569;
+  --color-text-subtle: #64748b;
+  --color-text-disabled: #94a3b8;
+  --color-success: #166534;
+  --color-success-border: #86efac;
+  --color-error: #b91c1c;
+  --color-error-border: #fca5a5;
+  --color-error-bg: #fef2f2;
+  --color-danger-solid: #b91c1c;
+  --color-focus: #f59e0b;
+  --color-accent-text: #4c1d95;
+  --color-accent-bg: #ede9fe;
+  --color-accent-border: #c4b5fd;
+  --color-spinner-track: #ddd6fe;
+  --color-header-bg: rgb(255 255 255 / 95%);
+  --color-nav-bg: rgb(255 255 255 / 97%);
+
+  --status-unprocessed-fg: #475569;
+  --status-unprocessed-bg: #f8fafc;
+  --status-unprocessed-active-bg: #f1f5f9;
+  --status-purchased-fg: #166534;
+  --status-purchased-bg: #f0fdf4;
+  --status-purchased-active-bg: #dcfce7;
+  --status-sold-out-fg: #b91c1c;
+  --status-sold-out-bg: #fef2f2;
+  --status-sold-out-active-bg: #fee2e2;
+  --status-skipped-fg: #854d0e;
+  --status-skipped-bg: #fefce8;
+  --status-skipped-active-bg: #fef9c3;
+
+  --map-bg: #e2e8f0;
+  --map-bg-pattern: #cbd5e1;
+  --map-focus: #a78bfa;
+  --map-marker-bg: #b91c1c;
+  --map-marker-fg: #ffffff;
+  --map-marker-border: #ffffff;
+  --map-label-bg: rgb(15 23 42 / 88%);
+  --map-label-fg: #ffffff;
+
+  font-family:
+    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--color-text);
+  background: var(--color-background);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  min-height: 100%;
+  overflow-x: clip;
+}
+
+body,
+#root {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  overflow-x: clip;
+}
+
+img,
+svg,
+canvas {
+  max-width: 100%;
+}
+
+button,
+input,
+textarea,
+select {
+  max-width: 100%;
+  font: inherit;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ダークテーマ：data-theme="dark" の明示指定 */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-primary: #7c3aed;
+  --color-primary-dark: #4c1d95;
+  --color-background: #0f172a;
+  --color-surface: #1e293b;
+  --color-surface-muted: #182234;
+  --color-border: #475569;
+  --color-border-strong: #94a3b8;
+  --color-divider: #334155;
+  --color-text: #e2e8f0;
+  --color-text-muted: #cbd5e1;
+  --color-text-subtle: #a8b4c7;
+  --color-text-disabled: #64748b;
+  --color-success: #86efac;
+  --color-success-border: #166534;
+  --color-error: #fca5a5;
+  --color-error-border: #b91c1c;
+  --color-error-bg: #3b1219;
+  --color-danger-solid: #b91c1c;
+  --color-accent-text: #ddd6fe;
+  --color-accent-bg: #3b2a6e;
+  --color-accent-border: #7c3aed;
+  --color-spinner-track: #4c1d95;
+  --color-header-bg: rgb(30 41 59 / 95%);
+  --color-nav-bg: rgb(30 41 59 / 97%);
+
+  --status-unprocessed-fg: #cbd5e1;
+  --status-unprocessed-bg: #1e293b;
+  --status-unprocessed-active-bg: #334155;
+  --status-purchased-fg: #86efac;
+  --status-purchased-bg: #052e16;
+  --status-purchased-active-bg: #14532d;
+  --status-sold-out-fg: #fca5a5;
+  --status-sold-out-bg: #3b1219;
+  --status-sold-out-active-bg: #7f1d1d;
+  --status-skipped-fg: #fde68a;
+  --status-skipped-bg: #422006;
+  --status-skipped-active-bg: #713f12;
+
+  --map-bg: #1e293b;
+  --map-bg-pattern: #334155;
+  --map-focus: #c4b5fd;
+  --map-marker-border: #f8fafc;
+  --map-label-bg: rgb(241 245 249 / 92%);
+  --map-label-fg: #0f172a;
+}
+
+/* ダークテーマ：OS設定に従う（data-theme が light 以外） */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --color-primary: #7c3aed;
+    --color-primary-dark: #4c1d95;
+    --color-background: #0f172a;
+    --color-surface: #1e293b;
+    --color-surface-muted: #182234;
+    --color-border: #475569;
+    --color-border-strong: #94a3b8;
+    --color-divider: #334155;
+    --color-text: #e2e8f0;
+    --color-text-muted: #cbd5e1;
+    --color-text-subtle: #a8b4c7;
+    --color-text-disabled: #64748b;
+    --color-success: #86efac;
+    --color-success-border: #166534;
+    --color-error: #fca5a5;
+    --color-error-border: #b91c1c;
+    --color-error-bg: #3b1219;
+    --color-danger-solid: #b91c1c;
+    --color-accent-text: #ddd6fe;
+    --color-accent-bg: #3b2a6e;
+    --color-accent-border: #7c3aed;
+    --color-spinner-track: #4c1d95;
+    --color-header-bg: rgb(30 41 59 / 95%);
+    --color-nav-bg: rgb(30 41 59 / 97%);
+
+    --status-unprocessed-fg: #cbd5e1;
+    --status-unprocessed-bg: #1e293b;
+    --status-unprocessed-active-bg: #334155;
+    --status-purchased-fg: #86efac;
+    --status-purchased-bg: #052e16;
+    --status-purchased-active-bg: #14532d;
+    --status-sold-out-fg: #fca5a5;
+    --status-sold-out-bg: #3b1219;
+    --status-sold-out-active-bg: #7f1d1d;
+    --status-skipped-fg: #fde68a;
+    --status-skipped-bg: #422006;
+    --status-skipped-active-bg: #713f12;
+
+    --map-bg: #1e293b;
+    --map-bg-pattern: #334155;
+    --map-focus: #c4b5fd;
+    --map-marker-border: #f8fafc;
+    --map-label-bg: rgb(241 245 249 / 92%);
+    --map-label-fg: #0f172a;
+  }
+}
