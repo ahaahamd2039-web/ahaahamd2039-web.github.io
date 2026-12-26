@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import {
+  BackupService,
   BrowserImageService,
   createApplicationDependencies,
   EventController,
@@ -9,13 +10,14 @@ import {
   PurchaseController,
   ShoppingController,
 } from '../application'
-import { createRepositories } from '../repository'
+import { createRepositories, IndexedDbBackupStore } from '../repository'
 import './App.css'
 import { EventFormPage } from './events/EventFormPage'
 import {
   EventListPage,
   type EventManagementController,
 } from './events/EventListPage'
+import type { BackupController } from './events/DataManagement'
 import {
   MapPage,
   type MapImageUrls,
@@ -70,6 +72,8 @@ const defaultPurchaseController = new PurchaseController(
   }),
 )
 
+const defaultBackupController = new BackupService(new IndexedDbBackupStore())
+
 export function App({
   eventRouteController = defaultEventRouteController,
   eventController = defaultEventController,
@@ -77,6 +81,7 @@ export function App({
   mapController = defaultMapController,
   mapImageUrls = defaultMapImageUrls,
   purchaseController = defaultPurchaseController,
+  backupController = defaultBackupController,
 }: {
   eventRouteController?: EventRouteController
   eventController?: EventManagementController
@@ -84,13 +89,19 @@ export function App({
   mapController?: MapPageController
   mapImageUrls?: MapImageUrls
   purchaseController?: ShoppingModeController
+  backupController?: BackupController
 }) {
   return (
     <AppStatusProvider>
       <Routes>
         <Route
           path="/events"
-          element={<EventListPage controller={eventController} />}
+          element={
+            <EventListPage
+              controller={eventController}
+              backupController={backupController}
+            />
+          }
         />
         <Route
           path="/events/new"

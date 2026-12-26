@@ -1274,3 +1274,30 @@
     animation: none;
   }
 }
+
+/* データの保存と復元 */
+.data-management {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 2rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.data-management h2,
+.data-management p {
+  margin: 0;
+}
+
+.data-management__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.data-management__note {
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}

@@ -5,6 +5,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   busy = false,
+  busyLabel = '削除中です…',
   onCancel,
   onConfirm,
 }: {
@@ -12,6 +13,7 @@ export function ConfirmDialog({
   description: string
   confirmLabel: string
   busy?: boolean
+  busyLabel?: string
   onCancel: () => void
   onConfirm: () => void
 }) {
@@ -51,7 +53,7 @@ export function ConfirmDialog({
             disabled={busy}
             onClick={onConfirm}
           >
-            {busy ? '削除中です…' : confirmLabel}
+            {busy ? busyLabel : confirmLabel}
           </button>
         </div>
       </section>

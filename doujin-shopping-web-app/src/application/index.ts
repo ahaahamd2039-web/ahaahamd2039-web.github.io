@@ -73,3 +73,11 @@ export {
   type EventControllerRepositories,
   type EventRepositoryPort,
 } from './event-controller'
+export {
+  BackupService,
+  buildCircleListCsv,
+  parseBackup,
+  type BackupStorePort,
+  type ExportedFile,
+  type ParsedBackup,
+} from './backup-service'

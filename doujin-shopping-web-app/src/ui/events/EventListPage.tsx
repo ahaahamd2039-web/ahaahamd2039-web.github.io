@@ -11,6 +11,7 @@ import type { DateOrder, Event } from '../../domain'
 import { AppShell } from '../shell/AppShell'
 import { useAppStatus } from '../shell/AppStatus'
 import { ConfirmDialog } from './ConfirmDialog'
+import { DataManagement, type BackupController } from './DataManagement'
 
 export type EventManagementController = Pick<
   EventController,
@@ -24,8 +25,10 @@ type ListState =
 
 export function EventListPage({
   controller,
+  backupController,
 }: {
   controller: EventManagementController
+  backupController?: BackupController
 }) {
   const [order, setOrder] = useState<DateOrder>('date-asc')
   const [listState, setListState] = useState<ListState>({ phase: 'loading' })
@@ -181,6 +184,13 @@ export function EventListPage({
               </li>
             ))}
           </ul>
+        )}
+
+        {backupController && (
+          <DataManagement
+            controller={backupController}
+            onRestored={retry}
+          />
         )}
       </section>
 
